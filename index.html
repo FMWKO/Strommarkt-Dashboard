@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strommarkt Österreich</title>
+<meta name="description" content="Stromerzeugung, Verbrauch, Day-Ahead-Preise, Rekorde und Vergleiche für Österreich – aktualisiert sich automatisch.">
+<style>
+:root{
+  --bg:#ffffff; --fg:#1b1b19; --mut:#6b6a65; --card:#f4f3ef; --line:#e1e0d9; --acc:#1f3a5f; --accfg:#ffffff; --hi:#fff4cc; --rec:#b34700;
+  --wind:#2a78d6; --pv:#eda100; --lauf:#1baf7a; --speicher:#0b6b4b; --bio:#9aa83a; --gas:#8c8c8c; --kohle:#4d4d4d; --sonst:#c9c9c9; --load:#111111; --price:#7a3fbf;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#161614; --fg:#ecebe6; --mut:#a3a29a; --card:#22221f; --line:#363632; --acc:#8fb2e5; --accfg:#10202f; --hi:#3a3216; --rec:#ffb067; --load:#f2f2f2; --kohle:#9a9a9a; --sonst:#6d6d68; --price:#b78cf0; }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 Arial,Helvetica,sans-serif}
+header{padding:18px 16px 0;max-width:1280px;margin:0 auto}
+h1{margin:0;font-size:24px;color:var(--acc)}
+.sub{color:var(--mut);margin:2px 0 0}
+.status{color:var(--mut);font-size:12px;margin-top:6px}
+nav{display:flex;gap:4px;flex-wrap:wrap;max-width:1280px;margin:14px auto 0;padding:0 16px;border-bottom:1px solid var(--line)}
+nav button{background:none;border:0;border-bottom:3px solid transparent;padding:9px 14px;font:inherit;color:var(--mut);cursor:pointer}
+nav button.on{color:var(--acc);border-bottom-color:var(--acc);font-weight:bold}
+main{max-width:1280px;margin:0 auto;padding:16px}
+section{display:none} section.on{display:block}
+h2{font-size:16px;margin:26px 0 8px;color:var(--acc)} h2:first-child{margin-top:4px}
+h3{font-size:14px;margin:18px 0 6px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:6px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.tile .l{font-size:12px;color:var(--mut)} .tile .v{font-size:22px;font-weight:bold;margin-top:2px} .tile .u{font-size:12px;color:var(--mut);font-weight:normal}
+.chart{position:relative;height:340px;margin:6px 0 4px}
+.chart.s{height:280px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px} @media (max-width:900px){.grid2{grid-template-columns:1fr}}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{background:var(--acc);color:var(--accfg);padding:6px 8px;font-weight:bold;text-align:center;white-space:nowrap}
+td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+td:first-child,th:first-child{text-align:left}
+td.c{text-align:center} td.b{font-weight:bold}
+.rec{color:var(--rec);font-weight:bold}
+.note{color:var(--mut);font-size:12px;margin:4px 0}
+.ctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 10px}
+select,button.act{font:inherit;padding:6px 10px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:6px}
+button.act{cursor:pointer}
+.pos{color:#1a8a4a} .neg{color:#c0392b}
+.hm td{text-align:center;padding:4px 6px}
+footer{max-width:1280px;margin:20px auto;padding:0 16px 30px;color:var(--mut);font-size:12px}
+#err{display:none;background:#fde8e8;color:#8a1c1c;padding:10px 14px;margin:12px 16px;border-radius:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Strommarkt Österreich</h1>
+  <p class="sub">Erzeugung, Verbrauch, Day-Ahead-Preise, Prognosen, Rekorde und Vergleiche</p>
+  <div class="status" id="status">Daten werden geladen …</div>
+</header>
+<div id="err"></div>
+<nav id="nav">
+  <button data-t="aktuell" class="on">Aktuell</button>
+  <button data-t="vorjahre">Vorjahre</button>
+  <button data-t="rekorde">Rekorde</button>
+  <button data-t="vergleiche">Vergleiche</button>
+  <button data-t="info">Daten &amp; Info</button>
+</nav>
+<main>
+<section id="t-aktuell" class="on">
+  <div class="tiles" id="tiles"></div>
+  <h2>Erzeugung nach Energieträgern und Verbrauch – letzte 7 Tage (MW)</h2>
+  <div class="chart"><canvas id="c-gen"></canvas></div>
+  <div class="grid2">
+    <div><h2>Day-Ahead-Preis Österreich (€/MWh)</h2><div class="chart s"><canvas id="c-price"></canvas></div></div>
+    <div><h2>Prognosen Wind und PV (MW)</h2><div class="chart s"><canvas id="c-fc"></canvas></div></div>
+  </div>
+  <div class="grid2">
+    <div><h2>Verbrauch: Prognose und Ist (MW)</h2><div class="chart s"><canvas id="c-load"></canvas></div></div>
+    <div><h2>Tageswerte letzte 30 Tage (GWh)</h2><div class="chart s"><canvas id="c-days"></canvas></div></div>
+  </div>
+</section>
+
+<section id="t-vorjahre">
+  <h2>Dasselbe Kalenderfenster in jedem Jahr</h2>
+  <div class="ctl"><label>Zeitraum: <select id="vj-sel"><option value="7">Letzte 7 Tage</option><option value="m">Letzter voller Monat</option></select></label><span id="vj-win" class="note"></span></div>
+  <div class="wrap" id="vj-tbl"></div>
+  <div class="chart s"><canvas id="c-vj"></canvas></div>
+</section>
+
+<section id="t-rekorde">
+  <h2>Rekorde der Stromerzeugung</h2>
+  <p class="note">Tage, ISO-Kalenderwochen (Mo–So) und Monate seit Beginn der Aufzeichnung (<span id="rk-first"></span>); Tageswerte in GWh.</p>
+  <div class="wrap" id="rk-period"></div>
+  <h2>A  Rekord-Check: der aktuelle Zeitraum im Vergleich mit demselben Zeitraum aller Jahre</h2>
+  <div id="rk-a"></div>
+  <h2>B  Absolute Rekorde seit Beginn der Aufzeichnung</h2>
+  <div class="wrap" id="rk-b"></div>
+  <h2>C  Die 5 stärksten Tage je Kennzahl (GWh pro Tag)</h2>
+  <div class="wrap" id="rk-c"></div>
+</section>
+
+<section id="t-vergleiche">
+  <h2>Monats- und Jahresvergleiche</h2>
+  <div class="ctl"><label>Kennzahl: <select id="vg-sel"></select></label><span class="note" id="vg-note"></span></div>
+  <h3 id="vg-a-t"></h3>
+  <div class="wrap" id="vg-a"></div>
+  <div class="chart s"><canvas id="c-vg-a"></canvas></div>
+  <h3 id="vg-b-t"></h3>
+  <div class="wrap" id="vg-b"></div>
+  <h3>Jahresvergleich – Kalenderjahre (GWh); das laufende Jahr nur bis zum Stichtag</h3>
+  <div class="wrap" id="vg-c"></div>
+  <h3 id="vg-d-t"></h3>
+  <div class="wrap" id="vg-d"></div>
+  <div class="grid2">
+    <div><div class="chart s"><canvas id="c-vg-w"></canvas></div></div>
+    <div><div class="chart s"><canvas id="c-vg-e"></canvas></div></div>
+  </div>
+</section>
+
+<section id="t-info">
+  <h2>Daten &amp; Info</h2>
+  <div id="info-tbl" class="wrap"></div>
+  <div class="ctl"><button class="act" id="dl-gen">Tageswerte Erzeugung/Verbrauch als CSV</button><button class="act" id="dl-price">Tagespreise als CSV</button><button class="act" id="reload">Daten neu laden</button></div>
+  <p class="note">Aufbereitung: Zeiten in Wiener Ortszeit (Europe/Vienna); Tageswerte = Kalendertage; Energie in GWh = Σ (MW × Stunden) / 1000; nur vollständige Tage. Nettoimport: positiv = Import, negativ = Export. Preise: Day-Ahead, bis 30.9.2018 Gebotszone DE-AT-LU, danach AT; 2014 aWATTar/EPEX SPOT. „Erneuerbar“ = Laufwasser, Speicher-/Pumpwasser, Wind, PV, Biomasse und Geothermie.</p>
+  <p class="note">Das Dashboard aktualisiert sich automatisch (GitHub Action, mehrmals täglich). Die Energy-Charts-Daten erscheinen mit ca. 2 Stunden Verzögerung; der laufende Tag wird erst nach Mitternacht als Tageswert übernommen.</p>
+</section>
+</main>
+<footer>Quellen: Energy-Charts / Fraunhofer ISE (api.energy-charts.info), ENTSO-E Transparency Platform, Bundesnetzagentur | SMARD.de (CC BY 4.0), 2014 aWATTar/EPEX SPOT.</footer>
+
+<script src="chart.umd.js"></script>
+<script>
+'use strict';
+/* ============================== Hilfsfunktionen ============================== */
+const $ = s => document.querySelector(s);
+const pad = n => String(n).padStart(2, '0');
+const NF = {}; const nf = d => NF[d] || (NF[d] = new Intl.NumberFormat('de-AT', {minimumFractionDigits: d, maximumFractionDigits: d}));
+const fmt = (v, d = 1) => (v == null || !isFinite(v)) ? '–' : nf(d).format(v);
+const pct = (v, d = 0) => (v == null || !isFinite(v)) ? '–' : (v > 0 ? '+' : '') + nf(d).format(v * 100) + ' %';
+const pcls = v => (v == null || !isFinite(v)) ? '' : v > 0 ? 'pos' : v < 0 ? 'neg' : '';
+const dnOf = (y, m, d) => Date.UTC(y, m - 1, d) / 864e5;               // Tagesnummer (Tage seit 1.1.1970)
+const ymd = n => { const d = new Date(n * 864e5); return {y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate()}; };
+const toDN = s => dnOf(+s.slice(0, 4), +s.slice(5, 7), +s.slice(8, 10));
+const dstr = n => { const o = ymd(n); return pad(o.d) + '.' + pad(o.m) + '.' + o.y; };
+const dshort = n => { const o = ymd(n); return o.d + '.' + o.m + '.'; };
+const eom = (y, m) => dnOf(y, m + 1, 1) - 1;
+const dow = n => ((n + 3) % 7 + 7) % 7 + 1;                            // ISO: Mo=1 … So=7
+const isoWeekStart = (y, w) => { const j = dnOf(y, 1, 4); return j - (dow(j) - 1) + 7 * (w - 1); };
+const isoWeekOf = n => { const th = n - dow(n) + 4; const y = ymd(th).y; return {y, w: Math.floor((th - dnOf(y, 1, 1)) / 7) + 1}; };
+const MON = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+const MET = {gen: 'Erzeugung gesamt', ee: 'davon erneuerbar', wind: 'Wind', pv: 'Photovoltaik', lauf: 'Laufwasser', speicher: 'Speicher-/Pumpwasser',
+             bio: 'Biomasse', gas: 'Gas', kohle: 'Kohle/Öl', sonst: 'Sonstige', load: 'Verbrauch', import: 'Nettoimport'};
+const REC_METRICS = ['gen', 'ee', 'wind', 'pv', 'lauf'];
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const viennaDay = new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Vienna', year: 'numeric', month: '2-digit', day: '2-digit'});
+const viennaLbl = new Intl.DateTimeFormat('de-AT', {timeZone: 'Europe/Vienna', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false});
+const viennaHM = new Intl.DateTimeFormat('de-AT', {timeZone: 'Europe/Vienna', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false});
+const vday = ms => toDN(viennaDay.format(ms));
+const tsMs = s => Date.parse(s);
+const lbl = ms => viennaLbl.format(ms).replace(',', '');
+
+/* ============================== Daten laden ============================== */
+const S = {};        // Zustand
+async function getJSON(name) {
+  const r = await fetch(name + '?v=' + Date.now(), {cache: 'no-store'});
+  if (!r.ok) throw new Error(name + ': HTTP ' + r.status);
+  return r.json();
+}
+function series(rows, keys, valueKey) {
+  const first = toDN(rows[0].date), last = toDN(rows[rows.length - 1].date), n = last - first + 1;
+  const out = {first, last, n, P: {}, C: {}};
+  for (const k of keys) {
+    const P = new Float64Array(n + 1), C = new Int32Array(n + 1), A = new Float64Array(n).fill(NaN);
+    for (const r of rows) { const v = r[k]; if (v != null) A[toDN(r.date) - first] = v; }
+    for (let i = 0; i < n; i++) { const ok = !isNaN(A[i]); P[i + 1] = P[i] + (ok ? A[i] : 0); C[i + 1] = C[i] + (ok ? 1 : 0); }
+    out.P[k] = P; out.C[k] = C; out[k] = A;
+  }
+  return out;
+}
+// Summe über Tage a..b (nur wenn alle Tage vorhanden), sonst NaN
+function sum(k, a, b) {
+  const g = S.gen; if (a < g.first || b > g.last || a > b) return NaN;
+  const i = a - g.first, j = b - g.first + 1;
+  return (g.C[k][j] - g.C[k][i] === b - a + 1) ? g.P[k][j] - g.P[k][i] : NaN;
+}
+function avgPrice(a, b) {
+  const p = S.price; if (!p) return NaN;
+  a = Math.max(a, p.first); b = Math.min(b, p.last); if (a > b) return NaN;
+  const i = a - p.first, j = b - p.first + 1, c = p.C.avg[j] - p.C.avg[i];
+  return c ? (p.P.avg[j] - p.P.avg[i]) / c : NaN;
+}
+const val = (k, n) => { const g = S.gen; return (n < g.first || n > g.last) ? NaN : g[k][n - g.first]; };
+
+async function loadAll() {
+  $('#status').textContent = 'Daten werden geladen …';
+  try {
+    const [gd, pd, gq, pq, fq, meta] = await Promise.all([getJSON('gen_daily.json'), getJSON('price_daily.json'), getJSON('gen_qh.json'),
+                                                         getJSON('price_qh.json'), getJSON('forecast_qh.json'), getJSON('meta.json').catch(() => null)]);
+    S.gen = series(gd, Object.keys(MET));
+    S.price = series(pd, ['avg', 'min', 'max']);
+    S.gq = gq; S.pq = pq; S.fq = fq; S.meta = meta; S.gd = gd; S.pd = pd;
+    $('#err').style.display = 'none';
+    const upd = meta ? viennaHM.format(tsMs(meta.updated_utc)).replace(',', '') : '–';
+    $('#status').textContent = 'Tageswerte bis ' + dstr(S.gen.last) + ' · Viertelstundenwerte bis ' + (gq.length ? viennaHM.format(tsMs(gq[gq.length - 1].ts)).replace(',', '') : '–') + ' Uhr · zuletzt aktualisiert ' + upd + ' Uhr';
+    renderAll();
+  } catch (e) {
+    $('#err').style.display = 'block'; $('#err').textContent = 'Die Daten konnten nicht geladen werden: ' + e.message;
+    $('#status').textContent = '';
+  }
+}
+
+/* ============================== Diagramme ============================== */
+const CH = {};
+function chart(id, cfg) {
+  if (CH[id]) CH[id].destroy();
+  Chart.defaults.color = css('--mut'); Chart.defaults.borderColor = css('--line'); Chart.defaults.font.family = 'Arial, Helvetica, sans-serif';
+  cfg.options = Object.assign({responsive: true, maintainAspectRatio: false, animation: false, interaction: {mode: 'index', intersect: false}}, cfg.options || {});
+  cfg.options.plugins = Object.assign({legend: {position: 'bottom', labels: {boxWidth: 12, boxHeight: 12}}}, cfg.options.plugins || {});
+  CH[id] = new Chart(document.getElementById(id), cfg);
+  return CH[id];
+}
+const tick = {maxRotation: 0, autoSkip: true, maxTicksLimit: 8};
+const yfmt = {callback: v => nf(0).format(v)};
+
+/* ============================== Tab: Aktuell ============================== */
+function renderAktuell() {
+  const gq = S.gq, now = Date.now();
+  let cur = null;
+  for (let i = gq.length - 1; i >= 0; i--) if (tsMs(gq[i].ts) <= now && gq[i].load != null && gq[i].gen > 0) { cur = gq[i]; break; }
+  let price = null, tomorrow = [];
+  const tdn = vday(now) + 1;
+  for (const p of S.pq) { const t = tsMs(p.ts); if (t <= now) price = p; if (vday(t) === tdn) tomorrow.push(p.price); }
+  const tiles = [];
+  const T = (l, v, u, sub) => tiles.push(`<div class="tile"><div class="l">${l}</div><div class="v">${v}<span class="u"> ${u || ''}</span></div>${sub ? `<div class="l">${sub}</div>` : ''}</div>`);
+  if (cur) {
+    const hm = viennaHM.format(tsMs(cur.ts)).replace(',', '');
+    T('Erzeugung', fmt(cur.gen, 0), 'MW', hm); T('Verbrauch', fmt(cur.load, 0), 'MW');
+    T('Nettoimport', fmt(cur.import, 0), 'MW', '− = Export'); T('Wind', fmt(cur.wind, 0), 'MW'); T('Photovoltaik', fmt(cur.pv, 0), 'MW');
+    T('Erneuerbar-Anteil', fmt(cur.ee / cur.gen * 100, 0), '%', 'an der Erzeugung');
+  }
+  T('Day-Ahead-Preis jetzt', price ? fmt(price.price, 2) : '–', '€/MWh');
+  T('Ø Preis morgen', tomorrow.length >= 90 ? fmt(tomorrow.reduce((a, b) => a + b, 0) / tomorrow.length, 2) : 'noch offen', tomorrow.length >= 90 ? '€/MWh' : '');
+  $('#tiles').innerHTML = tiles.join('');
+
+  const labels = gq.map(r => lbl(tsMs(r.ts)));
+  const src = ['lauf', 'speicher', 'wind', 'pv', 'bio', 'gas', 'kohle', 'sonst'];
+  const ds = src.map(k => ({label: MET[k], data: gq.map(r => r[k]), borderColor: css('--' + k), backgroundColor: css('--' + k), borderWidth: 0.5, pointRadius: 0, fill: true, stack: 'g', order: 2}));
+  ds.push({label: 'Verbrauch', data: gq.map(r => r.load), borderColor: css('--load'), backgroundColor: 'transparent', borderWidth: 2, pointRadius: 0, fill: false, stack: 'l', order: 1});
+  chart('c-gen', {type: 'line', data: {labels, datasets: ds}, options: {scales: {x: {ticks: tick}, y: {stacked: true, beginAtZero: true, ticks: yfmt, title: {display: true, text: 'MW'}}},
+    plugins: {tooltip: {callbacks: {label: c => c.dataset.label + ': ' + fmt(c.parsed.y, 0) + ' MW'}}}}});
+
+  const pq = S.pq;
+  chart('c-price', {type: 'line', data: {labels: pq.map(r => lbl(tsMs(r.ts))), datasets: [{label: 'Day-Ahead AT', data: pq.map(r => r.price), borderColor: css('--price'), backgroundColor: css('--price'),
+    stepped: true, pointRadius: 0, borderWidth: 1.5}]}, options: {scales: {x: {ticks: tick}, y: {ticks: yfmt}}, plugins: {legend: {display: false}, tooltip: {callbacks: {label: c => fmt(c.parsed.y, 2) + ' €/MWh'}}}}});
+
+  const fq = S.fq, byTs = new Map(gq.map(r => [r.ts, r]));
+  const fl = fq.map(r => lbl(tsMs(r.ts)));
+  const line = (label, data, color, dash) => ({label, data, borderColor: color, backgroundColor: color, pointRadius: 0, borderWidth: 1.5, borderDash: dash || [], spanGaps: false});
+  chart('c-fc', {type: 'line', data: {labels: fl, datasets: [
+    line('Wind Prognose (Day-Ahead)', fq.map(r => r.wind_da), css('--wind'), [5, 4]), line('Wind Prognose (Intraday)', fq.map(r => r.wind_id), css('--wind'), [1, 3]),
+    line('Wind Ist', fq.map(r => byTs.has(r.ts) ? byTs.get(r.ts).wind : null), css('--wind')),
+    line('PV Prognose (Day-Ahead)', fq.map(r => r.pv_da), css('--pv'), [5, 4]), line('PV Prognose (Intraday)', fq.map(r => r.pv_id), css('--pv'), [1, 3]),
+    line('PV Ist', fq.map(r => byTs.has(r.ts) ? byTs.get(r.ts).pv : null), css('--pv'))]},
+    options: {scales: {x: {ticks: tick}, y: {beginAtZero: true, ticks: yfmt}}}});
+  chart('c-load', {type: 'line', data: {labels: fl, datasets: [line('Verbrauch Prognose (Day-Ahead)', fq.map(r => r.load_da), css('--acc'), [5, 4]),
+    line('Verbrauch Ist', fq.map(r => byTs.has(r.ts) ? byTs.get(r.ts).load : null), css('--load'))]}, options: {scales: {x: {ticks: tick}, y: {ticks: yfmt}}}});
+
+  const g = S.gen, a = g.last - 29, idx = Array.from({length: 30}, (_, i) => a + i);
+  chart('c-days', {type: 'bar', data: {labels: idx.map(dshort), datasets: ['lauf', 'speicher', 'wind', 'pv', 'bio', 'gas', 'kohle', 'sonst'].map(k => ({label: MET[k], data: idx.map(n => val(k, n)),
+    backgroundColor: css('--' + k), stack: 's'})).concat([{type: 'line', label: 'Verbrauch', data: idx.map(n => val('load', n)), borderColor: css('--load'), backgroundColor: css('--load'), pointRadius: 0, borderWidth: 2}])},
+    options: {scales: {x: {stacked: true, ticks: {maxRotation: 0, autoSkip: true, maxTicksLimit: 10}}, y: {stacked: true, ticks: yfmt}}, plugins: {tooltip: {callbacks: {label: c => c.dataset.label + ': ' + fmt(c.parsed.y, 1) + ' GWh'}}}}});
+}
+
+/* ============================== Tab: Vorjahre ============================== */
+function renderVorjahre() {
+  const g = S.gen, LD = g.last, mode = $('#vj-sel').value;
+  let a, b, shiftEnd;
+  if (mode === '7') { a = LD - 6; b = LD; } else { const o = ymd(LD); const full = LD === eom(o.y, o.m); const mm = full ? o.m : o.m - 1; const yy = mm < 1 ? o.y - 1 : o.y; const m2 = mm < 1 ? 12 : mm; a = dnOf(yy, m2, 1); b = eom(yy, m2); }
+  const A = ymd(a), B = ymd(b);
+  $('#vj-win').textContent = 'Fenster: ' + dshort(a) + ' bis ' + dshort(b) + ' (' + dstr(a) + ' – ' + dstr(b) + ')';
+  const cy = B.y, y0 = ymd(g.first).y, rows = [];
+  for (let y = Math.max(y0, cy - 11); y <= cy; y++) {
+    const ya = dnOf(y, A.m, Math.min(A.d, ymd(eom(y, A.m)).d)), yb = dnOf(y, B.m, Math.min(B.d, ymd(eom(y, B.m)).d));
+    rows.push({y, wind: sum('wind', ya, yb), pv: sum('pv', ya, yb), gen: sum('gen', ya, yb), load: sum('load', ya, yb), p: avgPrice(ya, yb)});
+  }
+  const cur = rows[rows.length - 1];
+  let h = '<table><tr><th>Jahr</th><th>Wind (GWh)</th><th>PV (GWh)</th><th>Erzeugung (GWh)</th><th>Verbrauch (GWh)</th><th>Ø Preis (€/MWh)</th><th>Wind: ' + cy + ' vs. Jahr</th><th>PV: ' + cy + ' vs. Jahr</th><th>Verbrauch: ' + cy + ' vs. Jahr</th></tr>';
+  for (const r of rows) {
+    const d1 = r.y === cy ? NaN : cur.wind / r.wind - 1, d2 = r.y === cy ? NaN : cur.pv / r.pv - 1, d3 = r.y === cy ? NaN : cur.load / r.load - 1;
+    h += `<tr><td class="b">${r.y}</td><td>${fmt(r.wind)}</td><td>${fmt(r.pv)}</td><td>${fmt(r.gen)}</td><td>${fmt(r.load)}</td><td>${fmt(r.p, 2)}</td><td class="${pcls(d1)}">${pct(d1)}</td><td class="${pcls(d2)}">${pct(d2)}</td><td class="${pcls(d3)}">${pct(d3)}</td></tr>`;
+  }
+  $('#vj-tbl').innerHTML = h + '</table>';
+  chart('c-vj', {type: 'bar', data: {labels: rows.map(r => r.y), datasets: [{label: 'Wind', data: rows.map(r => r.wind), backgroundColor: css('--wind')}, {label: 'Photovoltaik', data: rows.map(r => r.pv), backgroundColor: css('--pv')}]},
+    options: {scales: {y: {ticks: yfmt, title: {display: true, text: 'GWh'}}}, plugins: {tooltip: {callbacks: {label: c => c.dataset.label + ': ' + fmt(c.parsed.y, 1) + ' GWh'}}}}});
+}
+
+/* ============================== Tab: Rekorde ============================== */
+function periods() {
+  const g = S.gen, LD = g.last, o = ymd(LD);
+  const wEnd = LD - (dow(LD) % 7), wStart = wEnd - 6, iw = isoWeekOf(wStart);
+  const full = LD === eom(o.y, o.m);
+  let my = o.y, mm = full ? o.m : o.m - 1; if (mm < 1) { mm = 12; my--; }
+  return {day: {a: LD, b: LD, y: o.y}, week: {a: wStart, b: wEnd, w: iw.w, y: iw.y}, month: {a: dnOf(my, mm, 1), b: eom(my, mm), m: mm, y: my}};
+}
+// Wert desselben Zeitraums in Jahr y (NaN wenn es ihn nicht gibt)
+function perVal(type, P, k, y) {
+  if (type === 'day') { const od = ymd(P.day.a); const n = dnOf(y, od.m, od.d); if (ymd(n).d !== od.d) return NaN; return sum(k, n, n); }
+  if (type === 'week') { const s = isoWeekStart(y, P.week.w); if (isoWeekOf(s).y !== y) return NaN; return sum(k, s, s + 6); }
+  const mm = P.month.m; return sum(k, dnOf(y, mm, 1), eom(y, mm));
+}
+function renderRekorde() {
+  const g = S.gen, P = periods(), y0 = ymd(g.first).y, y1 = ymd(g.last).y;
+  $('#rk-first').textContent = dstr(g.first);
+  $('#rk-period').innerHTML = `<table style="max-width:560px"><tr><th>Vergleichszeitraum</th><th>Von</th><th>Bis</th><th>KW</th><th>Jahr</th></tr>
+    <tr><td>Tag</td><td class="c">${dstr(P.day.a)}</td><td class="c">${dstr(P.day.b)}</td><td></td><td class="c">${P.day.y}</td></tr>
+    <tr><td>Letzte volle Woche</td><td class="c">${dstr(P.week.a)}</td><td class="c">${dstr(P.week.b)}</td><td class="c">${P.week.w}</td><td class="c">${P.week.y}</td></tr>
+    <tr><td>Letzter voller Monat</td><td class="c">${dstr(P.month.a)}</td><td class="c">${dstr(P.month.b)}</td><td class="c">${P.month.m}</td><td class="c">${P.month.y}</td></tr></table>`;
+  const blocks = [['day', `Tag ${dshort(P.day.a)} – in allen Jahren (GWh pro Tag)`, P.day.y], ['week', `Kalenderwoche ${P.week.w} (Mo–So) – in allen Jahren (GWh pro Woche)`, P.week.y],
+                  ['month', `Monat ${P.month.m} (${MON[P.month.m - 1]}) – in allen Jahren (GWh pro Monat)`, P.month.y]];
+  let html = '';
+  for (const [type, title, cy] of blocks) {
+    html += `<h3>${title}</h3><div class="wrap"><table><tr><th>Kennzahl</th><th>Aktuell (GWh)</th><th>Rekord (GWh)</th><th>Rekordjahr</th><th>Aktuell in % des Rekords</th><th>Rang (1 = höchster)</th><th>Anzahl Jahre</th><th>Ø aller Jahre (GWh)</th><th>Status</th></tr>`;
+    for (const k of REC_METRICS) {
+      const vals = []; for (let y = y0; y <= y1; y++) { const v = perVal(type, P, k, y); if (!isNaN(v)) vals.push([y, v]); }
+      const c = vals.find(x => x[0] === cy); const cv = c ? c[1] : NaN;
+      let best = vals[0]; for (const x of vals) if (x[1] > best[1]) best = x;
+      const rank = isNaN(cv) ? NaN : vals.filter(x => x[1] > cv).length + 1, avg = vals.reduce((s, x) => s + x[1], 0) / vals.length;
+      const status = isNaN(cv) ? '' : cv >= best[1] ? '★ Rekord' : cv / best[1] >= 0.9 ? 'nahe am Rekord' : '';
+      html += `<tr><td class="b">${MET[k]}</td><td class="b">${fmt(cv)}</td><td>${fmt(best[1])}</td><td class="c">${best[0]}</td><td class="c">${isNaN(cv) ? '–' : fmt(cv / best[1] * 100, 0) + ' %'}</td><td class="c">${isNaN(rank) ? '–' : rank}</td><td class="c">${vals.length}</td><td>${fmt(avg)}</td><td class="c rec">${status}</td></tr>`;
+    }
+    html += '</table></div>';
+  }
+  $('#rk-a').innerHTML = html;
+
+  // B: absolute Rekorde
+  let hb = '<table><tr><th>Kennzahl</th><th>Rekordtag (GWh)</th><th>am</th><th>Rekordwoche (GWh)</th><th>Woche von</th><th>bis</th><th>Rekordmonat (GWh)</th><th>Monat</th></tr>';
+  const lastMon = g.last - dow(g.last) + 1 - 7;
+  for (const k of REC_METRICS) {
+    let dBest = -1, dN = 0; for (let i = 0; i < g.n; i++) { const v = g[k][i]; if (v > dBest) { dBest = v; dN = g.first + i; } }
+    let wBest = -1, wN = 0; for (let s = g.first + ((8 - dow(g.first)) % 7); s + 6 <= g.last; s += 7) { const v = sum(k, s, s + 6); if (v > wBest) { wBest = v; wN = s; } }
+    let mBest = -1, mN = 0; for (let y = y0; y <= y1; y++) for (let m = 1; m <= 12; m++) { const v = sum(k, dnOf(y, m, 1), eom(y, m)); if (v > mBest) { mBest = v; mN = dnOf(y, m, 1); } }
+    hb += `<tr><td class="b">${MET[k]}</td><td class="b">${fmt(dBest)}</td><td class="c">${dstr(dN)}</td><td class="b">${fmt(wBest)}</td><td class="c">${dstr(wN)}</td><td class="c">${dstr(wN + 6)}</td><td class="b">${fmt(mBest)}</td><td class="c">${pad(ymd(mN).m)}.${ymd(mN).y}</td></tr>`;
+  }
+  $('#rk-b').innerHTML = hb + '</table><p class="note">Wochen = ISO-Kalenderwochen (Montag bis Sonntag), nur vollständige Wochen; Monate = nur vollständige Kalendermonate.</p>';
+
+  // C: Top 5 Tage
+  let hc = '<table><tr><th rowspan="2">Platz</th>' + REC_METRICS.map(k => `<th colspan="2">${MET[k]}</th>`).join('') + '</tr><tr>' + REC_METRICS.map(() => '<th>Datum</th><th>GWh</th>').join('') + '</tr>';
+  const tops = REC_METRICS.map(k => { const idx = []; for (let i = 0; i < g.n; i++) if (!isNaN(g[k][i])) idx.push(i); idx.sort((p, q) => g[k][q] - g[k][p]); return idx.slice(0, 5); });
+  for (let r = 0; r < 5; r++) hc += `<tr><td class="c">${r + 1}</td>` + REC_METRICS.map((k, j) => `<td class="c">${dstr(g.first + tops[j][r])}</td><td class="b">${fmt(g[k][tops[j][r]])}</td>`).join('') + '</tr>';
+  $('#rk-c').innerHTML = hc + '</table>';
+}
+
+/* ============================== Tab: Vergleiche ============================== */
+function renderVergleiche() {
+  const k = $('#vg-sel').value, g = S.gen, LD = g.last, o = ymd(LD), Y = o.y, mC = o.m, y0 = ymd(g.first).y;
+  const label = MET[k];
+  $('#vg-a-t').textContent = `A  Monatsvergleich ${Y}: ${label} (GWh; der laufende Monat bis zum ${dshort(LD)})`;
+  // Fensterwerte W(y,m): volle Monate; der Monat des Stichtags nur bis zum Tag des Stichtags
+  const W = (y, m) => { if (y > Y || m > mC) return NaN; const a = dnOf(y, m, 1); const b = m === mC ? dnOf(y, m, Math.min(o.d, ymd(eom(y, m)).d)) : eom(y, m); return sum(k, a, b); };
+  let h = `<table><tr><th>Monat</th><th>Zeitraum bis</th><th>${Y}</th><th>${Y - 1}</th><th>Δ GWh</th><th>Δ %</th><th>Ø ${y0}–${Y - 1}</th><th>Δ % zum Ø</th><th>Rekord (GWh)</th><th>Rekordjahr</th><th>Status</th></tr>`;
+  const mv = [], pv = [], av = [];
+  let sc = 0, sp = 0, sa = 0, n = 0;
+  for (let m = 1; m <= 12; m++) {
+    if (m > mC) { h += `<tr><td class="b">${MON[m - 1]}</td>${'<td></td>'.repeat(10)}</tr>`; mv.push(null); pv.push(null); av.push(null); continue; }
+    const c = W(Y, m), p = W(Y - 1, m); const hist = []; for (let y = y0; y < Y; y++) { const v = W(y, m); if (!isNaN(v)) hist.push(v); }
+    const a = hist.length ? hist.reduce((s, v) => s + v, 0) / hist.length : NaN;
+    let best = [Y, c]; for (let y = y0; y <= Y; y++) { const v = W(y, m); if (!isNaN(v) && (isNaN(best[1]) || v > best[1])) best = [y, v]; }
+    const upto = Math.min(eom(Y, m), LD);
+    h += `<tr><td class="b">${MON[m - 1]}</td><td class="c">${dstr(upto)}</td><td class="b">${fmt(c)}</td><td>${fmt(p)}</td><td class="${pcls(c - p)}">${isNaN(c - p) ? '–' : (c - p > 0 ? '+' : '') + fmt(c - p)}</td><td class="${pcls(c / p - 1)}">${pct(c / p - 1)}</td><td>${fmt(a)}</td><td class="${pcls(c / a - 1)}">${pct(c / a - 1)}</td><td>${fmt(best[1])}</td><td class="c">${best[0]}</td><td class="c rec">${best[0] === Y && !isNaN(c) ? '★ Rekord' : ''}</td></tr>`;
+    mv.push(c); pv.push(p); av.push(a); if (!isNaN(c)) { sc += c; sp += isNaN(p) ? 0 : p; sa += isNaN(a) ? 0 : a; n++; }
+  }
+  h += `<tr><td class="b">Jan. bis Stichtag</td><td></td><td class="b">${fmt(sc)}</td><td class="b">${fmt(sp)}</td><td class="${pcls(sc - sp)}">${(sc - sp > 0 ? '+' : '') + fmt(sc - sp)}</td><td class="${pcls(sc / sp - 1)}">${pct(sc / sp - 1)}</td><td class="b">${fmt(sa)}</td><td class="${pcls(sc / sa - 1)}">${pct(sc / sa - 1)}</td><td></td><td></td><td></td></tr></table>`;
+  $('#vg-a').innerHTML = h;
+  chart('c-vg-a', {type: 'bar', data: {labels: MON.map(m => m.slice(0, 3)), datasets: [{label: String(Y), data: mv, backgroundColor: css('--acc')}, {label: String(Y - 1), data: pv, backgroundColor: '#8fb2e5'},
+    {label: `Ø ${y0}–${Y - 1}`, data: av, backgroundColor: css('--sonst')}]}, options: {scales: {y: {ticks: yfmt, title: {display: true, text: 'GWh'}}}, plugins: {title: {display: true, text: 'Monatsvergleich – ' + label, color: css('--fg')}, tooltip: {callbacks: {label: c => c.dataset.label + ': ' + fmt(c.parsed.y, 1) + ' GWh'}}}}});
+
+  // B: Heatmap
+  $('#vg-b-t').textContent = `B  Monatswerte je Jahr (nur volle Monate): ${label} (GWh)`;
+  const grid = []; let lo = Infinity, hi = -Infinity;
+  for (let y = y0; y <= Y; y++) { const row = []; for (let m = 1; m <= 12; m++) { const e = eom(y, m); const v = e > LD ? NaN : sum(k, dnOf(y, m, 1), e); row.push(v); if (!isNaN(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } } grid.push(row); }
+  let hb = '<table class="hm"><tr><th>Jahr</th>' + MON.map(m => `<th>${m.slice(0, 3)}</th>`).join('') + '<th>Jahr gesamt</th></tr>';
+  grid.forEach((row, i) => {
+    hb += `<tr><td class="b">${y0 + i}</td>` + row.map(v => { if (isNaN(v)) return '<td></td>'; const t = (v - lo) / (hi - lo || 1); return `<td style="background:rgba(42,120,214,${(0.06 + 0.7 * t).toFixed(2)})">${fmt(v)}</td>`; }).join('');
+    const tot = row.every(v => !isNaN(v)) ? row.reduce((s, v) => s + v, 0) : NaN; hb += `<td class="b">${fmt(tot)}</td></tr>`;
+  });
+  $('#vg-b').innerHTML = hb + '</table>';
+
+  // C: Kalenderjahre
+  const yrs = []; for (let y = y0; y <= Y; y++) yrs.push(y);
+  const rowC = y => { const a = dnOf(y, 1, 1), b = dnOf(y, 12, 31), bb = Math.min(b, LD); return {y, days: Math.min(bb, g.last) - a + 1, full: b <= LD, wind: sum('wind', a, bb), pv: sum('pv', a, bb), lauf: sum('lauf', a, bb), gen: sum('gen', a, bb), ee: sum('ee', a, bb), load: sum('load', a, bb), imp: sum('import', a, bb), p: avgPrice(a, bb)}; };
+  const C = yrs.map(rowC);
+  let hc = '<table><tr><th>Jahr</th><th>Tage mit Daten</th><th>Wind</th><th>Photovoltaik</th><th>Laufwasser</th><th>Erzeugung gesamt</th><th>davon erneuerbar</th><th>Erneuerbar-Anteil</th><th>Verbrauch</th><th>Nettoimport</th><th>Ø Preis (€/MWh)</th><th>Δ Wind</th><th>Δ PV</th><th>Δ Erzeugung</th><th>Δ Verbrauch</th></tr>';
+  C.forEach((r, i) => {
+    const pr = C[i - 1], ok = pr && r.full && pr.full, d = f => ok ? r[f] / pr[f] - 1 : NaN;
+    hc += `<tr><td class="b">${r.y}${r.full ? '' : ' *'}</td><td class="c">${r.days}</td><td>${fmt(r.wind, 0)}</td><td>${fmt(r.pv, 0)}</td><td>${fmt(r.lauf, 0)}</td><td>${fmt(r.gen, 0)}</td><td>${fmt(r.ee, 0)}</td><td class="c">${fmt(r.ee / r.gen * 100, 0)} %</td><td>${fmt(r.load, 0)}</td><td>${fmt(r.imp, 0)}</td><td>${fmt(r.p, 2)}</td>` +
+      ['wind', 'pv', 'gen', 'load'].map(f => `<td class="${pcls(d(f))}">${pct(d(f))}</td>`).join('') + '</tr>';
+  });
+  $('#vg-c').innerHTML = hc + '</table><p class="note">* laufendes Jahr, nur bis zum Stichtag – der faire Vergleich steht in Tabelle D. Δ nur zwischen vollständigen Jahren.</p>';
+
+  // D: gleicher Zeitraum 1.1. bis Stichtag
+  $('#vg-d-t').textContent = `D  Jahresvergleich – gleicher Zeitraum 1.1. bis ${dshort(LD)} in jedem Jahr (GWh)`;
+  const D = yrs.map(y => { const a = dnOf(y, 1, 1), b = dnOf(y, o.m, Math.min(o.d, ymd(eom(y, o.m)).d)); return {y, b, wind: sum('wind', a, b), pv: sum('pv', a, b), lauf: sum('lauf', a, b), gen: sum('gen', a, b), ee: sum('ee', a, b), load: sum('load', a, b), p: avgPrice(a, b)}; });
+  let hd = '<table><tr><th>Jahr</th><th>Zeitraum bis</th><th>Wind</th><th>Photovoltaik</th><th>Laufwasser</th><th>Erzeugung gesamt</th><th>davon erneuerbar</th><th>Erneuerbar-Anteil</th><th>Verbrauch</th><th>Ø Preis (€/MWh)</th><th>Δ Wind</th><th>Δ PV</th><th>Δ Erzeugung</th><th>Δ Verbrauch</th></tr>';
+  D.forEach((r, i) => {
+    const pr = D[i - 1], d = f => pr ? r[f] / pr[f] - 1 : NaN;
+    hd += `<tr><td class="b">${r.y}</td><td class="c">${dstr(r.b)}</td><td>${fmt(r.wind, 0)}</td><td>${fmt(r.pv, 0)}</td><td>${fmt(r.lauf, 0)}</td><td>${fmt(r.gen, 0)}</td><td>${fmt(r.ee, 0)}</td><td class="c">${fmt(r.ee / r.gen * 100, 0)} %</td><td>${fmt(r.load, 0)}</td><td>${fmt(r.p, 2)}</td>` +
+      ['wind', 'pv', 'gen', 'load'].map(f => `<td class="${pcls(d(f))}">${pct(d(f))}</td>`).join('') + '</tr>';
+  });
+  $('#vg-d').innerHTML = hd + '</table><p class="note">Die Δ-Spalten vergleichen jeweils mit demselben Zeitraum des Vorjahres.</p>';
+  const last12 = D.slice(-12);
+  chart('c-vg-w', {type: 'bar', data: {labels: last12.map(r => r.y), datasets: [{label: 'Wind', data: last12.map(r => r.wind), backgroundColor: css('--wind')}, {label: 'Photovoltaik', data: last12.map(r => r.pv), backgroundColor: css('--pv')}]},
+    options: {scales: {y: {ticks: yfmt, title: {display: true, text: 'GWh'}}}, plugins: {title: {display: true, text: `Wind und PV – 1.1. bis ${dshort(LD)} (GWh)`, color: css('--fg')}, tooltip: {callbacks: {label: c => c.dataset.label + ': ' + fmt(c.parsed.y, 0) + ' GWh'}}}}});
+  chart('c-vg-e', {type: 'bar', data: {labels: last12.map(r => r.y), datasets: [{label: 'Erzeugung', data: last12.map(r => r.gen), backgroundColor: css('--lauf')}, {label: 'Verbrauch', data: last12.map(r => r.load), backgroundColor: css('--mut')}]},
+    options: {scales: {y: {ticks: yfmt, title: {display: true, text: 'GWh'}}}, plugins: {title: {display: true, text: `Erzeugung und Verbrauch – 1.1. bis ${dshort(LD)} (GWh)`, color: css('--fg')}, tooltip: {callbacks: {label: c => c.dataset.label + ': ' + fmt(c.parsed.y, 0) + ' GWh'}}}}});
+}
+
+/* ============================== Tab: Info ============================== */
+function renderInfo() {
+  const m = S.meta, row = (a, b) => `<tr><td>${a}</td><td>${b}</td></tr>`;
+  $('#info-tbl').innerHTML = '<table style="max-width:640px"><tr><th>Datensatz</th><th>Stand</th></tr>' +
+    row('Tageswerte Erzeugung/Verbrauch', dstr(S.gen.first) + ' – ' + dstr(S.gen.last)) + row('Tagespreise', dstr(S.price.first) + ' – ' + dstr(S.price.last)) +
+    row('Viertelstundenwerte Erzeugung', S.gq.length ? viennaHM.format(tsMs(S.gq[0].ts)).replace(',', '') + ' – ' + viennaHM.format(tsMs(S.gq[S.gq.length - 1].ts)).replace(',', '') : '–') +
+    row('Day-Ahead-Preise (Viertelstunden)', S.pq.length ? viennaHM.format(tsMs(S.pq[0].ts)).replace(',', '') + ' – ' + viennaHM.format(tsMs(S.pq[S.pq.length - 1].ts)).replace(',', '') : '–') +
+    row('Prognosen', S.fq.length ? viennaHM.format(tsMs(S.fq[0].ts)).replace(',', '') + ' – ' + viennaHM.format(tsMs(S.fq[S.fq.length - 1].ts)).replace(',', '') : '–') +
+    row('Zuletzt aktualisiert', m ? viennaHM.format(tsMs(m.updated_utc)).replace(',', '') + ' Uhr' : '–') + '</table>';
+}
+function csv(rows, cols, name) {
+  const head = cols.map(c => c[1]).join(';'), body = rows.map(r => cols.map(c => r[c[0]] == null ? '' : String(r[c[0]]).replace('.', ',')).join(';')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + head + '\n' + body], {type: 'text/csv;charset=utf-8'})); a.download = name; a.click();
+}
+
+/* ============================== Steuerung ============================== */
+const renderers = {aktuell: renderAktuell, vorjahre: renderVorjahre, rekorde: renderRekorde, vergleiche: renderVergleiche, info: renderInfo};
+let tab = 'aktuell';
+function renderAll() { if (!S.gen) return; renderers[tab](); }
+function show(t) {
+  tab = t;
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === 't-' + t));
+  try { history.replaceState(null, '', '#' + t); } catch (e) {}
+  renderAll();
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.t));
+$('#vj-sel').onchange = renderVorjahre;
+$('#vg-sel').innerHTML = ['wind', 'pv', 'lauf', 'speicher', 'bio', 'gas', 'gen', 'ee', 'load'].map(k => `<option value="${k}">${MET[k]}</option>`).join('');
+$('#vg-sel').onchange = renderVergleiche;
+$('#reload').onclick = loadAll;
+$('#dl-gen').onclick = () => csv(S.gd, [['date', 'Datum'], ...Object.keys(MET).map(k => [k, MET[k] + ' (GWh)'])], 'erzeugung_tageswerte.csv');
+$('#dl-price').onclick = () => csv(S.pd, [['date', 'Datum'], ['zone', 'Zone'], ['avg', 'Ø Preis (€/MWh)'], ['min', 'Minimum'], ['max', 'Maximum']], 'preise_tageswerte.csv');
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderAll);
+setInterval(() => { if (document.visibilityState === 'visible') loadAll(); }, 30 * 60 * 1000);   // alle 30 Minuten neu laden
+const h0 = location.hash.slice(1); if (renderers[h0]) { tab = h0; document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === h0)); document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === 't-' + h0)); }
+window.APP = {S, periods, sum, dnOf, dstr};
+loadAll();
+</script>
+</body>
+</html>
