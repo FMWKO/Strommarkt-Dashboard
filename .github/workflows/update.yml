@@ -1,0 +1,45 @@
+name: Daten aktualisieren und Seite veröffentlichen
+
+on:
+  schedule:
+    - cron: '17 4,10,14,18 * * *'   # UTC: 5:17, 11:17, 15:17, 19:17 Uhr Wiener Zeit (Winter; im Sommer +1 h)
+  workflow_dispatch:                # manuell starten: Reiter "Actions" > "Run workflow"
+  push:
+    branches: [main]
+    paths: ['index.html', 'update.py', '.github/workflows/**']
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Daten von Energy-Charts laden
+        run: python update.py
+      - name: Geänderte Daten ins Repository schreiben
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add gen_daily.json price_daily.json gen_qh.json price_qh.json forecast_qh.json meta.json
+          if git diff --cached --quiet; then
+            echo "Keine neuen Daten."
+          else
+            git commit -m "Daten aktualisiert $(date -u +'%Y-%m-%d %H:%M') UTC"
+            git push
+          fi
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - uses: actions/deploy-pages@v4
