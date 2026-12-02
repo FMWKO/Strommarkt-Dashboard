@@ -47,6 +47,9 @@ button.act{cursor:pointer}
 .pos{color:#1a8a4a} .neg{color:#c0392b}
 .hm td{text-align:center;padding:4px 6px}
 footer{max-width:1280px;margin:20px auto;padding:0 16px 30px;color:var(--mut);font-size:12px}
+details{margin:6px 0 10px} summary{cursor:pointer;color:var(--acc)}
+.hmx{border-collapse:separate;border-spacing:1px;width:auto} .hmx td{padding:0;width:20px;height:15px;min-width:20px;border:0;font-size:9px;text-align:center;color:#000}
+.hmx td.h{width:26px;color:var(--mut);background:none;text-align:right;padding-right:4px;font-size:10px} .hmx th{background:none;color:var(--mut);padding:0;font-size:9px;font-weight:normal}
 #err{display:none;background:#fde8e8;color:#8a1c1c;padding:10px 14px;margin:12px 16px;border-radius:6px}
 </style>
 </head>
@@ -59,9 +62,12 @@ footer{max-width:1280px;margin:20px auto;padding:0 16px 30px;color:var(--mut);fo
 <div id="err"></div>
 <nav id="nav">
   <button data-t="aktuell" class="on">Aktuell</button>
+  <button data-t="markt">Markt</button>
+  <button data-t="umfeld">Umfeld</button>
   <button data-t="vorjahre">Vorjahre</button>
   <button data-t="rekorde">Rekorde</button>
   <button data-t="vergleiche">Vergleiche</button>
+  <button data-t="netz">Netzentgelte</button>
   <button data-t="info">Daten &amp; Info</button>
 </nav>
 <main>
@@ -116,15 +122,95 @@ footer{max-width:1280px;margin:20px auto;padding:0 16px 30px;color:var(--mut);fo
   </div>
 </section>
 
+<section id="t-markt">
+  <div id="mk-none" class="note" style="display:none">Die Marktdaten von traverse.at werden beim nächsten automatischen Lauf (GitHub Action) geladen und stehen danach hier.</div>
+  <div id="mk-body">
+  <div class="tiles" id="mk-tiles"></div>
+  <h2>Day-Ahead je Viertelstunde – Österreich und Deutschland/Luxemburg (€/MWh) · gestern, heute, morgen</h2>
+  <p class="note" id="mk-da-note"></p>
+  <div class="chart"><canvas id="c-mk-da"></canvas></div>
+  <h2>Stunde × Tag – Day-Ahead-Preis Österreich, letzte 30 Tage (€/MWh)</h2>
+  <p class="note" id="mk-heat-note"></p>
+  <div class="wrap" id="mk-heat"></div>
+  <div class="grid2">
+    <div>
+      <h2>Batteriespeicher 1 MW / 2 MWh – Erlöse je Tag (€/MW)</h2>
+      <div class="tiles" id="mk-bess"></div>
+      <p class="note" id="mk-bess-note"></p>
+    </div>
+    <div>
+      <h2>Batteriespeicher – Erlöse je Monat (€/MW)</h2>
+      <div class="chart s"><canvas id="c-mk-bess"></canvas></div>
+    </div>
+  </div>
+  <details><summary>Methode und Annahmen Batteriespeicher</summary><pre id="mk-bess-m" class="note" style="white-space:pre-wrap"></pre></details>
+  <div class="grid2">
+    <div><h2>Regelreserve – FCR je 4-Stunden-Block (€/MW je 4 h)</h2><div class="chart s"><canvas id="c-mk-fcr"></canvas></div></div>
+    <div><h2>Regelreserve – aFRR-Kapazität (€/MW/h)</h2><div class="chart s"><canvas id="c-mk-afrr"></canvas></div></div>
+  </div>
+  <h2>Ausgleichsenergie und Day-Ahead (€/MWh)</h2>
+  <p class="note" id="mk-ae-note"></p>
+  <div class="chart s"><canvas id="c-mk-ae"></canvas></div>
+  <h2>Monatsübersicht – letzte 12 Monate</h2>
+  <div class="wrap" id="mk-mon"></div>
+  <div class="grid2">
+    <div><h2>Capture Rate (Capture Price / Base)</h2><div class="chart s"><canvas id="c-mk-cap"></canvas></div></div>
+    <div><h2>Erzeugung nach Gruppen (GWh je Monat)</h2><div class="chart s"><canvas id="c-mk-mix"></canvas></div></div>
+  </div>
+  <div class="grid2">
+    <div><h2>Base und Peak Österreich, Base Deutschland (€/MWh)</h2><div class="chart s"><canvas id="c-mk-bp"></canvas></div></div>
+    <div><h2>Speicher-Spread TB2 / TB4 und Spread AT–DE (€/MWh)</h2><div class="chart s"><canvas id="c-mk-tb"></canvas></div></div>
+  </div>
+  </div>
+</section>
+
+<section id="t-umfeld">
+  <div id="um-none" class="note" style="display:none">Die Daten von traverse.at werden beim nächsten automatischen Lauf (GitHub Action) geladen und stehen danach hier.</div>
+  <div id="um-body">
+  <div class="tiles" id="um-tiles"></div>
+  <div class="grid2">
+    <div><h2>Grenzflüsse gestern – netto je Nachbar (GWh)</h2><p class="note">positiv = Import nach Österreich, negativ = Export (physikalische Flüsse)</p><div class="chart s"><canvas id="c-um-gf"></canvas></div></div>
+    <div><h2>Grenzflüsse gestern – Stundenmittel (MW)</h2><div class="chart s"><canvas id="c-um-gfh"></canvas></div></div>
+  </div>
+  <div class="wrap" id="um-gf-tbl"></div>
+  <div class="grid2">
+    <div><h2>Wetter Österreich – Prognose (ca. 54 h)</h2><p class="note" id="um-w-note"></p><div class="chart s"><canvas id="c-um-w"></canvas></div></div>
+    <div><h2>Wind und Solar – Prognose des Übertragungsnetzbetreibers (MW)</h2><div class="chart s"><canvas id="c-um-ws"></canvas></div></div>
+  </div>
+  <div class="grid2">
+    <div><h2>Gasspeicher Füllstand (%) – Österreich und EU</h2><div class="chart s"><canvas id="c-um-gas"></canvas></div></div>
+    <div><h2>Speicherseen Österreich (GWh)</h2><div class="chart s"><canvas id="c-um-sw"></canvas></div></div>
+  </div>
+  <h2>Nicht verfügbare Kraftwerksleistung (REMIT)</h2>
+  <div class="wrap" id="um-aus"></div>
+  </div>
+</section>
+
+<section id="t-netz">
+  <div id="nz-none" class="note" style="display:none">Die Netzentgelte werden beim nächsten automatischen Lauf (GitHub Action) geladen und stehen danach hier.</div>
+  <div id="nz-body">
+  <h2>Netzentgelte 2026 – Netzkosten in ct/kWh je Netzbereich</h2>
+  <p class="note" id="nz-prof"></p>
+  <div class="wrap" id="nz-tbl"></div>
+  <h2>Tarife je Netzebene</h2>
+  <div class="ctl"><label>Netzbereich: <select id="nz-sel"></select></label></div>
+  <div class="wrap" id="nz-det"></div>
+  <h2>Abgaben und weitere Angaben</h2>
+  <div class="wrap" id="nz-abg"></div>
+  <p class="note" id="nz-src"></p>
+  </div>
+</section>
+
 <section id="t-info">
   <h2>Daten &amp; Info</h2>
   <div id="info-tbl" class="wrap"></div>
   <div class="ctl"><button class="act" id="dl-gen">Tageswerte Erzeugung/Verbrauch als CSV</button><button class="act" id="dl-price">Tagespreise als CSV</button><button class="act" id="reload">Daten neu laden</button></div>
   <p class="note">Aufbereitung: Zeiten in Wiener Ortszeit (Europe/Vienna); Tageswerte = Kalendertage; Energie in GWh = Σ (MW × Stunden) / 1000; nur vollständige Tage. Nettoimport: positiv = Import, negativ = Export. Preise: Day-Ahead, bis 30.9.2018 Gebotszone DE-AT-LU, danach AT; 2014 aWATTar/EPEX SPOT. „Erneuerbar“ = Laufwasser, Speicher-/Pumpwasser, Wind, PV, Biomasse und Geothermie.</p>
+  <p class="note">Die Reiter „Markt“, „Umfeld“ und „Netzentgelte“ nutzen die frei zugänglichen Marktdaten von TRAVERSE (traverse.at/marktdaten): Day-Ahead AT und DE-LU, Kennzahlen (Base, Peak, TB2/TB4), Ausgleichsenergie (APG), Batteriespeicher-Erlöse, Regelreserve (regelleistung.net), Grenzflüsse (ENTSO-E), Kraftwerksausfälle (REMIT), Wetter (GeoSphere Austria, CC BY 4.0), Gas- und Speicherseen-Füllstände (GIE AGSI+) sowie Netzentgelte (Systemnutzungsentgelte-Verordnung). Aufbereitung und Kennzahlen: TRAVERSE; bei Weiterverwendung bitte Quelle nennen.</p>
   <p class="note">Das Dashboard aktualisiert sich automatisch (GitHub Action, mehrmals täglich). Die Energy-Charts-Daten erscheinen mit ca. 2 Stunden Verzögerung; der laufende Tag wird erst nach Mitternacht als Tageswert übernommen.</p>
 </section>
 </main>
-<footer>Quellen: Energy-Charts / Fraunhofer ISE (api.energy-charts.info), ENTSO-E Transparency Platform, Bundesnetzagentur | SMARD.de (CC BY 4.0), 2014 aWATTar/EPEX SPOT.</footer>
+<footer>Quellen: Energy-Charts / Fraunhofer ISE (api.energy-charts.info), ENTSO-E Transparency Platform, TRAVERSE (traverse.at/marktdaten), GeoSphere Austria (CC BY 4.0), GIE AGSI+, regelleistung.net, Bundesnetzagentur | SMARD.de (CC BY 4.0), 2014 aWATTar/EPEX SPOT.</footer>
 
 <script src="chart.umd.js"></script>
 <script>
@@ -197,6 +283,7 @@ async function loadAll() {
     S.gen = series(gd, Object.keys(MET));
     S.price = series(pd, ['avg', 'min', 'max']);
     S.gq = gq; S.pq = pq; S.fq = fq; S.meta = meta; S.gd = gd; S.pd = pd;
+    await loadTV();
     $('#err').style.display = 'none';
     const upd = meta ? viennaHM.format(tsMs(meta.updated_utc)).replace(',', '') : '–';
     $('#status').textContent = 'Tageswerte bis ' + dstr(S.gen.last) + ' · Viertelstundenwerte bis ' + (gq.length ? viennaHM.format(tsMs(gq[gq.length - 1].ts)).replace(',', '') : '–') + ' Uhr · zuletzt aktualisiert ' + upd + ' Uhr';
@@ -412,6 +499,210 @@ function renderVergleiche() {
     options: {scales: {y: {ticks: yfmt, title: {display: true, text: 'GWh'}}}, plugins: {title: {display: true, text: `Erzeugung und Verbrauch – 1.1. bis ${dshort(LD)} (GWh)`, color: css('--fg')}, tooltip: {callbacks: {label: c => c.dataset.label + ': ' + fmt(c.parsed.y, 0) + ' GWh'}}}}});
 }
 
+
+/* ============================== traverse.at-Daten (Markt, Umfeld, Netzentgelte) ============================== */
+const TVF = {md: 'traverse_marktdaten.json', mo: 'traverse_monat.json', ne: 'traverse_netzentgelte.json'};
+async function loadTV() {
+  S.tv = {};
+  for (const [k, f] of Object.entries(TVF)) { try { S.tv[k] = await getJSON(f); } catch (e) { S.tv[k] = null; } }
+}
+const G = (o, p) => p.split('.').reduce((a, k) => (a == null ? undefined : a[k]), o);
+const tvDay = role => ((S.tv && S.tv.md && S.tv.md.tage) || []).find(t => t.rolle === role);
+const NB = {'DE-LU': 'Deutschland', 'CZ': 'Tschechien', 'HU': 'Ungarn', 'SI': 'Slowenien', 'IT-NORD': 'Italien', 'CH': 'Schweiz'};
+const dm = n => { const m = String(n || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '.' + m[2] + '.' : '–'; };
+const dmy = n => { const m = String(n || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '.' + m[2] + '.' + m[1] : '–'; };
+const monLbl = m => { const [y, mm] = String(m).split('-'); return MON[+mm - 1].slice(0, 3) + ' ' + y.slice(2); };
+function tile(l, v, u, sub) { return `<div class="tile"><div class="l">${l}</div><div class="v">${v}<span class="u"> ${u || ''}</span></div>${sub ? `<div class="l">${sub}</div>` : ''}</div>`; }
+const sgn = (v, d = 1) => (v == null || !isFinite(v)) ? '–' : (v > 0 ? '+' : '') + fmt(v, d);
+function lastBy(arr, f) { for (let i = arr.length - 1; i >= 0; i--) if (arr[i] && f(arr[i])) return arr[i]; return null; }
+function showSec(prefix, ok) { $('#' + prefix + '-none').style.display = ok ? 'none' : 'block'; $('#' + prefix + '-body').style.display = ok ? 'block' : 'none'; return ok; }
+function yearBack(rows, key = 'datum') {   // Eintrag vom gleichen Tag des Vorjahres
+  const l = rows[rows.length - 1]; if (!l) return null; const t = Date.parse(l[key]) - 365 * 864e5; let best = null, bd = 1e18;
+  for (const r of rows) { const d = Math.abs(Date.parse(r[key]) - t); if (d < bd) { bd = d; best = r; } }
+  return bd <= 4 * 864e5 ? best : null;
+}
+function heatColor(t) {           // 0 = günstig (blau) … 0.5 = Mitte (hell) … 1 = teuer (rot)
+  const lo = [66, 133, 214], mid = [250, 248, 240], hi = [214, 66, 60];
+  const a = t < 0.5 ? lo : mid, b = t < 0.5 ? mid : hi, u = t < 0.5 ? t * 2 : (t - 0.5) * 2;
+  return `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * u)).join(',')})`;
+}
+
+function renderMarkt() {
+  const md = S.tv && S.tv.md, mo = S.tv && S.tv.mo;
+  if (!showSec('mk', !!md)) return;
+  const heute = tvDay('heute') || tvDay('gestern'), morgen = tvDay('morgen'), gestern = tvDay('gestern'), K = (heute && heute.kennzahlen) || {};
+  const gasAT = mo && G(mo, 'speicher.gas.at') || [], lastGas = gasAT[gasAT.length - 1], gasVj = yearBack(gasAT);
+  const aus = md.ausfaelle || {};
+  const T = [];
+  T.push(tile('Base Österreich', fmt(K.mittel, 2), '€/MWh', K.zu_vortag_prozent != null ? (K.zu_vortag_prozent >= 0 ? '▲ ' : '▼ ') + fmt(Math.abs(K.zu_vortag_prozent), 1) + ' % zum Vortag' : ''));
+  T.push(tile('Peak Österreich', fmt(K.mittel_8_20, 2), '€/MWh', 'Mo–Fr 8–20 Uhr'));
+  T.push(tile('Base DE-LU', fmt(K.base_de, 2), '€/MWh', K.spread_de != null ? 'Spread AT–DE ' + sgn(K.spread_de, 2) : ''));
+  T.push(tile('TB2 · TB4', fmt(G(K, 'tb2.wert'), 1) + ' · ' + fmt(G(K, 'tb4.wert'), 1), '€/MWh', 'Speicher-Spread'));
+  T.push(tile('Morgen Base', morgen && morgen.kennzahlen ? fmt(morgen.kennzahlen.mittel, 2) : '–', morgen ? '€/MWh' : '', morgen ? '' : 'ab ca. 13 Uhr'));
+  const ae = K.ae || (gestern && gestern.kennzahlen && gestern.kennzahlen.ae);
+  T.push(tile('Ausgleichsenergie', ae ? fmt(ae.mittel, 2) : '–', '€/MWh', ae ? 'Ø bis ' + (ae.bis || '') : 'noch keine Werte'));
+  T.push(tile('Kraftwerksausfälle', fmt((aus.geplant_mw || 0) + (aus.ungeplant_mw || 0), 0), 'MW', (aus.einheiten != null ? aus.einheiten + ' Einheiten' : '') + (aus.ungeplant_mw ? ' · ungeplant ' + fmt(aus.ungeplant_mw, 0) + ' MW' : '')));
+  T.push(tile('Gasspeicher AT', lastGas ? fmt(lastGas.prozent, 1) : '–', '%', lastGas && gasVj ? (lastGas.prozent - gasVj.prozent >= 0 ? '▲ ' : '▼ ') + fmt(Math.abs(lastGas.prozent - gasVj.prozent), 1) + ' Pkt. zum Vorjahr' : ''));
+  $('#mk-tiles').innerHTML = T.join('');
+
+  // Day-Ahead je Viertelstunde, AT und DE-LU
+  const labels = [], at = [], de = [];
+  for (const d of (md.tage || [])) {
+    const t0 = Date.parse(d.start_utc), step = (md.aufloesung_min || 15) * 60000;
+    (d.preise || []).forEach((p, i) => { labels.push(lbl(t0 + i * step)); at.push(p); de.push(d.preise_de && d.preise_de[i] != null ? d.preise_de[i] : null); });
+  }
+  chart('c-mk-da', {type: 'line', data: {labels, datasets: [
+    {label: 'Österreich', data: at, borderColor: css('--price'), backgroundColor: css('--price'), stepped: true, pointRadius: 0, borderWidth: 1.8},
+    {label: 'Deutschland/Luxemburg', data: de, borderColor: css('--gas'), backgroundColor: css('--gas'), stepped: true, pointRadius: 0, borderWidth: 1.2, borderDash: [4, 3]}]},
+    options: {scales: {x: {ticks: tick}, y: {ticks: yfmt}}, plugins: {tooltip: {callbacks: {label: c => c.dataset.label + ': ' + fmt(c.parsed.y, 2) + ' €/MWh'}}}}});
+  let note = '';
+  if (heute && heute.preise && heute.preise.length) {
+    const hrs = []; for (let h = 0; h < 24; h++) { const a = heute.preise.slice(h * 4, h * 4 + 4); if (a.length === 4) hrs.push(a.reduce((x, y) => x + y, 0) / 4); }
+    const mn = hrs.indexOf(Math.min(...hrs)), mx = hrs.indexOf(Math.max(...hrs)), z = h => pad(h) + '–' + pad(h + 1) + ' Uhr';
+    note = `Heute: Tief ${fmt(G(K, 'min.wert'), 2)} · Hoch ${fmt(G(K, 'max.wert'), 2)} €/MWh · günstigste Stunde ${z(mn)} (${fmt(hrs[mn], 2)}) · teuerste ${z(mx)} (${fmt(hrs[mx], 2)}) · ${K.negative_viertelstunden || 0} negative Viertelstunden. Preise für morgen ab ca. 13 Uhr. Reiner Energiepreis ohne Netzentgelte, Abgaben und Steuern.`;
+  }
+  $('#mk-da-note').textContent = note;
+
+  // Heatmap
+  const days = ((mo && mo.tage) || []).filter(d => d.stunden && d.stunden.length).slice(-30);
+  if (days.length) {
+    const all = days.flatMap(d => d.stunden).filter(v => v != null).sort((a, b) => a - b), q = f => all[Math.floor(f * (all.length - 1))], lo = q(0.05), hi = q(0.95);
+    let h = '<table class="hmx"><tr><th></th>' + days.map(d => `<th>${+d.datum.slice(8)}</th>`).join('') + '</tr>';
+    for (let hr = 0; hr < 24; hr++) {
+      h += `<tr><td class="h">${hr}</td>` + days.map(d => { const v = d.stunden[hr]; return v == null ? '<td></td>' : `<td title="${dmy(d.datum)} ${pad(hr)}–${pad(hr + 1)} Uhr: ${fmt(v, 1)} €/MWh" style="background:${heatColor(Math.min(1, Math.max(0, (v - lo) / (hi - lo || 1))))}"></td>`; }).join('') + '</tr>';
+    }
+    $('#mk-heat').innerHTML = h + '</table>';
+    $('#mk-heat-note').textContent = `Ø 30 Tage ${fmt(all.reduce((a, b) => a + b, 0) / all.length, 2)} €/MWh · Spalten = Tage (Tag des Monats), Zeilen = Stunde (0 = 0–1 Uhr) · blau günstig, rot teuer (5.–95. Perzentil).`;
+  } else { $('#mk-heat').innerHTML = ''; $('#mk-heat-note').textContent = ''; }
+
+  // Batteriespeicher
+  const bd = [heute, gestern].find(d => d && d.kennzahlen && d.kennzahlen.bess), B = bd ? bd.kennzahlen.bess : null;
+  $('#mk-bess').innerHTML = B ? [tile('Arbitrage', fmt(B.arbitrage, 0), '€/MW'), tile('Arbitrage 2×', fmt(B.arbitrage_2z, 0), '€/MW', B.arbitrage_2z_zyklen ? B.arbitrage_2z_zyklen + ' Zyklen' : ''), tile('FCR', fmt(B.fcr, 0), '€/MW'), tile('aFRR', fmt(B.afrr, 0), '€/MW')].join('') : '';
+  const bm = (mo && G(mo, 'bess.monate')) || [];
+  const last12 = bm.slice(-12), sumBest = last12.reduce((a, m) => a + (m.beste || 0), 0);
+  $('#mk-bess-note').textContent = (bd ? 'Tag ' + dmy(bd.datum) + ' · ' : '') + (last12.length ? `Beste Strategie je Tag, Summe der letzten ${last12.length} Monate: ${fmt(sumBest, 0)} €/MW (brutto, vor Netzentgelten, Abgaben und Kosten).` : '');
+  chart('c-mk-bess', {type: 'bar', data: {labels: bm.map(m => monLbl(m.monat)), datasets: [
+    {label: 'Arbitrage', data: bm.map(m => m.arbitrage), backgroundColor: css('--wind')}, {label: 'Arbitrage 2×', data: bm.map(m => m.arbitrage_2z), backgroundColor: '#8fb2e5'},
+    {label: 'FCR', data: bm.map(m => m.fcr), backgroundColor: css('--lauf')}, {label: 'aFRR', data: bm.map(m => m.afrr), backgroundColor: css('--pv')}]},
+    options: {scales: {x: {ticks: {maxRotation: 0, autoSkip: true}}, y: {ticks: yfmt}}, plugins: {tooltip: {callbacks: {label: c => c.dataset.label + ': ' + fmt(c.parsed.y, 0) + ' €/MW'}}}}});
+  $('#mk-bess-m').textContent = (mo && G(mo, 'bess.methode')) || '';
+
+  // Regelreserve
+  const rd = [heute, gestern].find(d => d && d.regelreserve && d.regelreserve.fcr), R = rd ? rd.regelreserve : null, blk = ['0–4', '4–8', '8–12', '12–16', '16–20', '20–24'];
+  if (R) {
+    chart('c-mk-fcr', {type: 'bar', data: {labels: blk.map(b => b + ' Uhr'), datasets: [{label: 'FCR Grenzpreis ' + dmy(rd.datum), data: R.fcr, backgroundColor: css('--lauf')}]},
+      options: {scales: {y: {ticks: yfmt}}, plugins: {legend: {display: false}, tooltip: {callbacks: {label: c => fmt(c.parsed.y, 2) + ' €/MW je 4 h'}}}}});
+    chart('c-mk-afrr', {type: 'bar', data: {labels: blk.map(b => b + ' Uhr'), datasets: [{label: 'aFRR positiv', data: R.afrr_pos, backgroundColor: css('--wind')}, {label: 'aFRR negativ', data: R.afrr_neg, backgroundColor: css('--pv')}]},
+      options: {scales: {y: {ticks: yfmt}}, plugins: {tooltip: {callbacks: {label: c => c.dataset.label + ': ' + fmt(c.parsed.y, 2) + ' €/MW/h'}}}}});
+  }
+
+  // Ausgleichsenergie
+  const ad = [heute, gestern].find(d => d && d.ae_preise && d.ae_preise.some(v => v != null));
+  if (ad) {
+    const t0 = Date.parse(ad.start_utc), st = (md.aufloesung_min || 15) * 60000;
+    chart('c-mk-ae', {type: 'line', data: {labels: ad.preise.map((_, i) => lbl(t0 + i * st)), datasets: [
+      {label: 'Ausgleichsenergie (APG)', data: ad.ae_preise, borderColor: css('--rec'), backgroundColor: css('--rec'), stepped: true, pointRadius: 0, borderWidth: 1.5},
+      {label: 'Day-Ahead Österreich', data: ad.preise, borderColor: css('--price'), backgroundColor: css('--price'), stepped: true, pointRadius: 0, borderWidth: 1.2}]},
+      options: {scales: {x: {ticks: tick}, y: {ticks: yfmt}}, plugins: {tooltip: {callbacks: {label: c => c.dataset.label + ': ' + fmt(c.parsed.y, 2) + ' €/MWh'}}}}});
+    const a = G(ad, 'kennzahlen.ae'); $('#mk-ae-note').textContent = `Tag ${dmy(ad.datum)}` + (a ? ` · Ø ${fmt(a.mittel, 2)} · Abweichung zu Day-Ahead ${sgn(a.abw_mittel, 2)} · Max ${fmt(a.max, 2)} · Min ${fmt(a.min, 2)} €/MWh` : '') + '. Bis zur Veröffentlichung leer.';
+  } else { if (CH['c-mk-ae']) { CH['c-mk-ae'].destroy(); delete CH['c-mk-ae']; } $('#mk-ae-note').textContent = 'Noch keine Werte für heute.'; }
+
+  // Monatsübersicht
+  const ms = (mo && mo.monate) || [];
+  if (ms.length) {
+    const cr = (m, k) => G(m, 'capture.' + k + '.rate');
+    let h = '<table><tr><th>Monat</th><th>Base AT</th><th>Peak AT</th><th>Base DE</th><th>Spread AT–DE</th><th>TB2</th><th>TB4</th><th>Neg. Viertelstd.</th><th>Capture Solar</th><th>Capture Wind</th><th>Capture Laufwasser</th><th>Last (GWh)</th><th>Nettoimport (GWh)</th><th>Ausgleichsenergie Ø</th></tr>';
+    for (const m of ms) h += `<tr><td class="b">${monLbl(m.monat)}${m.laufend ? ' *' : ''}</td><td>${fmt(m.base, 1)}</td><td>${fmt(m.peak, 1)}</td><td>${fmt(m.base_de, 1)}</td><td>${sgn(m.spread_de, 1)}</td><td>${fmt(m.tb2, 1)}</td><td>${fmt(m.tb4, 1)}</td><td>${fmt(m.negative_viertelstunden, 0)}</td><td>${cr(m, 'solar') != null ? fmt(cr(m, 'solar') * 100, 0) + ' %' : '–'}</td><td>${cr(m, 'wind') != null ? fmt(cr(m, 'wind') * 100, 0) + ' %' : '–'}</td><td>${cr(m, 'laufwasser') != null ? fmt(cr(m, 'laufwasser') * 100, 0) + ' %' : '–'}</td><td>${fmt(m.last_gwh, 0)}</td><td>${fmt(m.nettoimport_gwh, 0)}</td><td>${fmt(G(m, 'ae.mittel'), 1)}</td></tr>`;
+    $('#mk-mon').innerHTML = h + '</table><p class="note">* laufender Monat. Capture Price = erzeugungsgewichteter Day-Ahead-Preis; Capture Rate = Capture Price / Base. TB2/TB4 = Ø der 2 bzw. 4 teuersten minus Ø der 2 bzw. 4 günstigsten Stunden je Tag (Monatsmittel). Nettoimport = Last plus Pumpspeicher-Verbrauch minus Erzeugung.</p>';
+    const L = ms.map(m => monLbl(m.monat));
+    chart('c-mk-cap', {type: 'line', data: {labels: L, datasets: [['Solar', 'solar', '--pv'], ['Wind', 'wind', '--wind'], ['Laufwasser', 'laufwasser', '--lauf']].map(([n, k, c]) => ({label: n, data: ms.map(m => cr(m, k) != null ? cr(m, k) * 100 : null), borderColor: css(c), backgroundColor: css(c), tension: 0.2, pointRadius: 3}))},
+      options: {scales: {y: {ticks: {callback: v => v + ' %'}}}, plugins: {tooltip: {callbacks: {label: c => c.dataset.label + ': ' + fmt(c.parsed.y, 0) + ' %'}}}}});
+    const mix = [['laufwasser', 'Laufwasser', '--lauf'], ['speicherwasser', 'Speicherwasser', '--speicher'], ['wind', 'Wind', '--wind'], ['solar', 'Solar', '--pv'], ['biomasse', 'Biomasse', '--bio'], ['erdgas', 'Erdgas', '--gas'], ['sonstige', 'Sonstige', '--sonst']];
+    chart('c-mk-mix', {type: 'bar', data: {labels: L, datasets: mix.map(([k, n, c]) => ({label: n, data: ms.map(m => G(m, 'mix_gwh.' + k)), backgroundColor: css(c), stack: 's'}))},
+      options: {scales: {x: {stacked: true}, y: {stacked: true, ticks: yfmt}}, plugins: {tooltip: {callbacks: {label: c => c.dataset.label + ': ' + fmt(c.parsed.y, 0) + ' GWh'}}}}});
+    const ln = (label, data, c, dash) => ({label, data, borderColor: css(c), backgroundColor: css(c), tension: 0.2, pointRadius: 3, borderDash: dash || []});
+    chart('c-mk-bp', {type: 'line', data: {labels: L, datasets: [ln('Base AT', ms.map(m => m.base), '--price'), ln('Peak AT', ms.map(m => m.peak), '--rec'), ln('Base DE-LU', ms.map(m => m.base_de), '--gas', [4, 3])]}, options: {scales: {y: {ticks: yfmt}}}});
+    chart('c-mk-tb', {type: 'line', data: {labels: L, datasets: [ln('TB2', ms.map(m => m.tb2), '--lauf'), ln('TB4', ms.map(m => m.tb4), '--wind'), ln('Spread AT–DE', ms.map(m => m.spread_de), '--pv', [4, 3])]}, options: {scales: {y: {ticks: yfmt}}}});
+  }
+}
+
+function renderUmfeld() {
+  const md = S.tv && S.tv.md, mo = S.tv && S.tv.mo;
+  if (!showSec('um', !!md)) return;
+  const gestern = tvDay('gestern'), gf = gestern && gestern.grenzfluesse, wt = md.wetter, aus = md.ausfaelle || {};
+  const T = [];
+  const gk = gestern && G(gestern, 'kennzahlen.grenzfluesse');
+  if (gk) T.push(tile('Nettoimport gestern', fmt(gk.netto_gwh, 1), 'GWh', 'Import ' + fmt(gk.import_gwh, 1) + ' · Export ' + fmt(gk.export_gwh, 1)));
+  if (wt && wt.temperatur_c) { const n = wt.temperatur_c.length, h = Math.min(24, n); T.push(tile('Temperatur Ø nächste 24 h', fmt(wt.temperatur_c.slice(0, h).reduce((a, b) => a + b, 0) / h, 1), '°C', 'Ø Österreich, gewichtet')); }
+  if (wt && wt.strahlung_pv_wm2) T.push(tile('Globalstrahlung max', fmt(Math.max(...wt.strahlung_pv_wm2), 0), 'W/m²', 'PV-Regionen'));
+  if (wt && wt.wind_ost_ms) T.push(tile('Wind Ost Ø', fmt(wt.wind_ost_ms.reduce((a, b) => a + b, 0) / wt.wind_ost_ms.length, 1), 'm/s', '10 m, Windregion Ost'));
+  const gasAT = (mo && G(mo, 'speicher.gas.at')) || [], gasEU = (mo && G(mo, 'speicher.gas.eu')) || [], sw = (mo && G(mo, 'speicher.wasser')) || [];
+  const tl = (n, rows, key, u, d) => { const l = rows[rows.length - 1], v = yearBack(rows); if (l) T.push(tile(n, fmt(l[key], d), u, v ? 'Vorjahr ' + fmt(v[key], d) + ' ' + u : '')); };
+  tl('Gasspeicher AT', gasAT, 'prozent', '%', 1); tl('Gasspeicher EU', gasEU, 'prozent', '%', 1); tl('Speicherseen AT', sw, 'gwh', 'GWh', 0);
+  $('#um-tiles').innerHTML = T.join('');
+
+  if (gf) {
+    const ks = Object.keys(NB).filter(k => gf[k]);
+    chart('c-um-gf', {type: 'bar', data: {labels: ks.map(k => NB[k]), datasets: [{label: 'Netto (GWh)', data: ks.map(k => gf[k].netto_gwh), backgroundColor: ks.map(k => gf[k].netto_gwh >= 0 ? css('--wind') : css('--pv'))}]},
+      options: {indexAxis: 'y', plugins: {legend: {display: false}, tooltip: {callbacks: {label: c => (c.parsed.x >= 0 ? 'Import ' : 'Export ') + fmt(Math.abs(c.parsed.x), 1) + ' GWh'}}}}});
+    const cols = ['--wind', '--pv', '--lauf', '--price', '--rec', '--gas'];
+    chart('c-um-gfh', {type: 'line', data: {labels: Array.from({length: 24}, (_, i) => pad(i)), datasets: ks.map((k, i) => ({label: NB[k], data: gf[k].netto_mw, borderColor: css(cols[i % 6]), backgroundColor: css(cols[i % 6]), pointRadius: 0, borderWidth: 1.5}))},
+      options: {scales: {y: {ticks: yfmt}}, plugins: {tooltip: {callbacks: {label: c => c.dataset.label + ': ' + fmt(c.parsed.y, 0) + ' MW'}}}}});
+    $('#um-gf-tbl').innerHTML = '<table style="max-width:560px"><tr><th>Nachbar</th><th>Import (GWh)</th><th>Export (GWh)</th><th>Netto (GWh)</th></tr>' + ks.map(k => `<tr><td class="b">${NB[k]}</td><td>${fmt(gf[k].import_gwh, 1)}</td><td>${fmt(gf[k].export_gwh, 1)}</td><td class="${pcls(gf[k].netto_gwh)}">${sgn(gf[k].netto_gwh, 1)}</td></tr>`).join('') + '</table><p class="note">Tag ' + dmy(gestern.datum) + ' · positiv = Import nach Österreich · physikalische Flüsse (ENTSO-E 12.1.G), Stundenmittel.</p>';
+  }
+  if (wt && wt.zeit_utc) {
+    const L = wt.zeit_utc.map(z => lbl(Date.parse(z)));
+    chart('c-um-w', {type: 'line', data: {labels: L, datasets: [
+      {label: 'Temperatur (°C)', data: wt.temperatur_c, borderColor: css('--rec'), backgroundColor: css('--rec'), pointRadius: 0, borderWidth: 1.8, yAxisID: 'y'},
+      {label: 'Globalstrahlung PV-Regionen (W/m²)', data: wt.strahlung_pv_wm2, borderColor: css('--pv'), backgroundColor: css('--pv'), pointRadius: 0, borderWidth: 1.5, yAxisID: 'y1'},
+      {label: 'Wind 10 m Ost (m/s)', data: wt.wind_ost_ms, borderColor: css('--wind'), backgroundColor: css('--wind'), pointRadius: 0, borderWidth: 1.5, yAxisID: 'y2'}]},
+      options: {scales: {x: {ticks: {maxRotation: 0, autoSkip: true, maxTicksLimit: 6}}, y: {position: 'left', title: {display: true, text: '°C'}}, y1: {position: 'right', min: 0, grid: {drawOnChartArea: false}, title: {display: true, text: 'W/m²'}}, y2: {position: 'right', min: 0, display: false}}}});
+    $('#um-w-note').textContent = 'Quelle: GeoSphere Austria (CC BY 4.0), Modell ' + String(wt.quelle || '').replace(/^.*Modell\s*/, '').replace(/\s*\(.*$/, '') + ' · Stand ' + (wt.referenz_utc ? lbl(Date.parse(wt.referenz_utc)) : '–') + ' · Orte Wind: ' + ((wt.orte && wt.orte.wind) || []).join(', ');
+  }
+  const L = [], w = [], so = [];
+  for (const d of (md.tage || [])) { const t0 = Date.parse(d.start_utc), st = (md.aufloesung_min || 15) * 60000; (d.wind_mw || []).forEach((v, i) => { L.push(lbl(t0 + i * st)); w.push(v); so.push(d.solar_mw ? d.solar_mw[i] : null); }); }
+  chart('c-um-ws', {type: 'line', data: {labels: L, datasets: [{label: 'Wind', data: w, borderColor: css('--wind'), backgroundColor: css('--wind'), pointRadius: 0, borderWidth: 1.5}, {label: 'Solar', data: so, borderColor: css('--pv'), backgroundColor: css('--pv'), pointRadius: 0, borderWidth: 1.5}]},
+    options: {scales: {x: {ticks: tick}, y: {beginAtZero: true, ticks: yfmt}}, plugins: {tooltip: {callbacks: {label: c => c.dataset.label + ': ' + fmt(c.parsed.y, 0) + ' MW'}}}}});
+
+  // Speicher: Jahresvergleich über das Kalenderjahr
+  const doy = d => { const t = Date.parse(d); const y = new Date(t).getUTCFullYear(); return {y, i: Math.round((t - Date.UTC(y, 0, 1)) / 864e5)}; };
+  const yl = (rows, key) => { const by = {}; for (const r of rows) { const o = doy(r.datum); (by[o.y] = by[o.y] || new Array(366).fill(null))[o.i] = r[key]; } return by; };
+  const gA = yl(gasAT, 'prozent'), gE = yl(gasEU, 'prozent'), labs = Array.from({length: 366}, (_, i) => { const d = new Date(Date.UTC(2025, 0, 1 + i)); return d.getUTCDate() + '.' + (d.getUTCMonth() + 1) + '.'; });
+  const yrs = Object.keys(gA).sort(), shade = ['--mut', '--price'];
+  const gds = []; yrs.forEach((y, i) => { const cur = i === yrs.length - 1; gds.push({label: 'AT ' + y, data: gA[y], borderColor: css(cur ? '--wind' : '--mut'), backgroundColor: css(cur ? '--wind' : '--mut'), pointRadius: 0, borderWidth: cur ? 2.2 : 1.2, borderDash: cur ? [] : [4, 3], spanGaps: true});
+    if (gE[y]) gds.push({label: 'EU ' + y, data: gE[y], borderColor: css(cur ? '--pv' : '--sonst'), backgroundColor: css(cur ? '--pv' : '--sonst'), pointRadius: 0, borderWidth: cur ? 2.2 : 1.2, borderDash: cur ? [] : [4, 3], spanGaps: true}); });
+  chart('c-um-gas', {type: 'line', data: {labels: labs, datasets: gds}, options: {scales: {x: {ticks: {maxTicksLimit: 12, maxRotation: 0}}, y: {ticks: {callback: v => v + ' %'}}}, plugins: {tooltip: {callbacks: {label: c => c.dataset.label + ': ' + fmt(c.parsed.y, 1) + ' %'}}}}});
+  const wy = {}; for (const r of sw) { const o = doy(r.datum); (wy[o.y] = wy[o.y] || new Array(53).fill(null))[Math.min(52, Math.round(o.i / 7))] = r.gwh; }
+  const wl = Array.from({length: 53}, (_, i) => { const d = new Date(Date.UTC(2025, 0, 1 + i * 7)); return d.getUTCDate() + '.' + (d.getUTCMonth() + 1) + '.'; });
+  const wk = Object.keys(wy).filter(y => wy[y].filter(v => v != null).length > 3).sort();
+  chart('c-um-sw', {type: 'line', data: {labels: wl, datasets: wk.map((y, i) => { const cur = i === wk.length - 1; return {label: y, data: wy[y], borderColor: css(cur ? '--wind' : '--mut'), backgroundColor: css(cur ? '--wind' : '--mut'), pointRadius: 0, borderWidth: cur ? 2.2 : 1.2, borderDash: cur ? [] : [4, 3], spanGaps: true}; })},
+    options: {scales: {x: {ticks: {maxTicksLimit: 12, maxRotation: 0}}, y: {ticks: yfmt}}, plugins: {tooltip: {callbacks: {label: c => c.dataset.label + ': ' + fmt(c.parsed.y, 0) + ' GWh'}}}}});
+  const li = aus.liste || [];
+  $('#um-aus').innerHTML = `<p class="note">Stichtag ${dmy(aus.stichtag)} · geplant ${fmt(aus.geplant_mw, 0)} MW · ungeplant ${fmt(aus.ungeplant_mw, 0)} MW · ${aus.einheiten != null ? aus.einheiten : li.length} Einheiten (${aus.meldungen_gesamt != null ? aus.meldungen_gesamt : '–'} Meldungen)</p>` +
+    (li.length ? '<table style="max-width:640px"><tr><th>Einheit</th><th>Art</th><th>Leistung (MW)</th><th>bis</th></tr>' + li.map(u => `<tr><td class="b">${u.einheit}</td><td class="c">${u.typ}</td><td>${fmt(u.mw, 0)}</td><td class="c">${dmy(u.bis)}</td></tr>`).join('') + '</table>' : '');
+}
+
+function renderNetz() {
+  const ne = S.tv && S.tv.ne;
+  if (!showSec('nz', !!ne)) return;
+  const B = ne.bereiche || {}, ids = Object.keys(B), pr = ne.profile || {}, ex = ne.beispiele_ct_kwh || {};
+  const prof = Object.keys(pr);
+  $('#nz-prof').textContent = prof.map(k => `${pr[k].name}: ${fmt(pr[k].kwh, 0)} kWh/Jahr${pr[k].kw ? ', ' + pr[k].kw + ' kW' : ''}, Netzebene ${pr[k].netzebene}`).join(' · ') + '. Ohne Energiepreis, Umsatzsteuer und Gebrauchsabgabe; inkl. Abgaben.';
+  const mm = {}; for (const k of prof) { const v = ids.map(i => G(ex, k + '.' + i)).filter(x => x != null); mm[k] = [Math.min(...v), Math.max(...v)]; }
+  let h = '<table><tr><th>Netzbereich</th><th>Netzbetreiber</th><th>Leistungspreis ab</th>' + prof.map(k => `<th>${pr[k].name} (ct/kWh)</th>`).join('') + '</tr>';
+  for (const i of ids) h += `<tr><td class="b">${B[i].name}</td><td>${B[i].betreiber || ''}</td><td class="c">${dmy(B[i].umstellung)}</td>` + prof.map(k => { const v = G(ex, k + '.' + i); const t = v == null ? 0 : (v - mm[k][0]) / ((mm[k][1] - mm[k][0]) || 1); return `<td style="background:${v == null ? 'none' : 'rgba(214,66,60,' + (0.05 + 0.35 * t).toFixed(2) + ')'}">${fmt(v, 2)}</td>`; }).join('') + '</tr>';
+  $('#nz-tbl').innerHTML = h + '</table><p class="note">Leistungspreis auf Netzebene 7 laut Verordnungsentwurf E-Control (November 2026), Änderungen möglich.</p>';
+  const sel = $('#nz-sel'); if (!sel.options.length) { sel.innerHTML = ids.map(i => `<option value="${i}">${B[i].name}</option>`).join(''); sel.value = ids.includes('wien') ? 'wien' : ids[0]; sel.onchange = renderNetz; }
+  const b = B[sel.value] || {}, ebs = b.netzebenen || {}, vl = b.verlust_ct || {}, ek = Object.keys(ebs), un = ne.einheiten || {};
+  const cell = (o, k) => o && o[k] != null ? fmt(o[k], 3) : '–';
+  $('#nz-det').innerHTML = `<table><tr><th>Netzebene</th><th>Leistungspreis (${un.lp_ct_kw || 'ct/kW·Jahr'})</th><th>Arbeitspreis (${un.ap_ct || 'ct/kWh'})</th><th>Sommer-Niedertarif (${un.snap_ct || 'ct/kWh'})</th><th>Pauschale (ct)</th><th>Verlustentgelt (ct/kWh)</th></tr>` +
+    ek.map(e => `<tr><td class="b">${e}</td><td>${cell(ebs[e], 'lp_ct_kw')}</td><td>${cell(ebs[e], 'ap_ct')}</td><td>${cell(ebs[e], 'snap_ct')}</td><td>${cell(ebs[e], 'pauschale_ct')}</td><td>${vl[e] != null ? fmt(vl[e], 3) : '–'}</td></tr>`).join('') + '</table>';
+  const ab = ne.abgaben || {};
+  const flat = (o, p) => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' && !Array.isArray(v)) ? flat(v, p + k + ' › ') : [[p + k, Array.isArray(v) ? v.join(', ') : v]]);
+  $('#nz-abg').innerHTML = '<table style="max-width:640px"><tr><th>Abgabe / Angabe</th><th>Wert</th></tr>' + flat(ab, '').map(([k, v]) => `<tr><td>${k}</td><td>${typeof v === 'number' ? fmt(v, 3) : v}</td></tr>`).join('') + '</table>';
+  $('#nz-src').textContent = 'Quellen: ' + Object.values(ne.quelle || {}).join(' · ') + ' · Stand ' + (ne.stand || '–') + '. Aufbereitung: traverse.at.';
+}
+
 /* ============================== Tab: Info ============================== */
 function renderInfo() {
   const m = S.meta, row = (a, b) => `<tr><td>${a}</td><td>${b}</td></tr>`;
@@ -420,6 +711,8 @@ function renderInfo() {
     row('Viertelstundenwerte Erzeugung', S.gq.length ? viennaHM.format(tsMs(S.gq[0].ts)).replace(',', '') + ' – ' + viennaHM.format(tsMs(S.gq[S.gq.length - 1].ts)).replace(',', '') : '–') +
     row('Day-Ahead-Preise (Viertelstunden)', S.pq.length ? viennaHM.format(tsMs(S.pq[0].ts)).replace(',', '') + ' – ' + viennaHM.format(tsMs(S.pq[S.pq.length - 1].ts)).replace(',', '') : '–') +
     row('Prognosen', S.fq.length ? viennaHM.format(tsMs(S.fq[0].ts)).replace(',', '') + ' – ' + viennaHM.format(tsMs(S.fq[S.fq.length - 1].ts)).replace(',', '') : '–') +
+    row('Marktdaten (traverse.at)', S.tv && S.tv.md ? 'Stand ' + viennaHM.format(tsMs(S.tv.md.erstellt_utc)).replace(',', '') + ' Uhr' : 'noch nicht geladen') +
+    row('Monatsübersicht (traverse.at)', S.tv && S.tv.mo ? 'Stand ' + viennaHM.format(tsMs(S.tv.mo.erstellt_utc)).replace(',', '') + ' Uhr' : 'noch nicht geladen') +
     row('Zuletzt aktualisiert', m ? viennaHM.format(tsMs(m.updated_utc)).replace(',', '') + ' Uhr' : '–') + '</table>';
 }
 function csv(rows, cols, name) {
@@ -428,7 +721,7 @@ function csv(rows, cols, name) {
 }
 
 /* ============================== Steuerung ============================== */
-const renderers = {aktuell: renderAktuell, vorjahre: renderVorjahre, rekorde: renderRekorde, vergleiche: renderVergleiche, info: renderInfo};
+const renderers = {aktuell: renderAktuell, markt: renderMarkt, umfeld: renderUmfeld, netz: renderNetz, vorjahre: renderVorjahre, rekorde: renderRekorde, vergleiche: renderVergleiche, info: renderInfo};
 let tab = 'aktuell';
 function renderAll() { if (!S.gen) return; renderers[tab](); }
 function show(t) {

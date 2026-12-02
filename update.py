@@ -205,7 +205,28 @@ def half_year_chunks(start, end):
     return out
 
 
+TV = 'https://traverse.at/marktdaten/'
+TV_FILES = {'marktdaten.json': 'traverse_marktdaten.json', 'marktdaten-monat.json': 'traverse_monat.json', 'netzentgelte.json': 'traverse_netzentgelte.json'}
+
+
+def fetch_traverse():
+    """Laedt die frei zugaenglichen Marktdaten von traverse.at. Bei Fehlern bleibt die alte Datei erhalten."""
+    for src, dst in TV_FILES.items():
+        try:
+            req = urllib.request.Request(TV + src, headers={'User-Agent': 'strommarkt-dashboard/1.0 (GitHub Pages)', 'Accept': 'application/json'})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                raw = r.read()
+            d = json.loads(raw.decode('utf-8'))
+            if not isinstance(d, dict) or 'version' not in d:
+                raise ValueError('unerwartete Struktur')
+            (DATA / dst).write_bytes(raw)
+            print('traverse.at:', src, '->', dst, len(raw) // 1024, 'kB', flush=True)
+        except Exception as e:
+            print('traverse.at:', src, 'nicht geladen (', e, ') - vorhandene Datei bleibt', flush=True)
+
+
 def main():
+    fetch_traverse()
     rebuild = '--rebuild' in sys.argv
     today = dt.datetime.now(TZ).date()
     old_gen = [] if rebuild else load_json('gen_daily.json', [])
