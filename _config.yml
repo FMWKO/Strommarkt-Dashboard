@@ -1,0 +1,4 @@
+title: Meine Seite
+remote_theme: BESITZER/REPO
+plugins:
+  - jekyll-remote-theme
