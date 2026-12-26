@@ -55,7 +55,8 @@ def get(url, tries=6):
         except Exception as e:  # Netzwerkfehler: warten und erneut versuchen
             print(f'Fehler {e!r}', flush=True)
             time.sleep(30)
-    raise RuntimeError('Abbruch nach mehreren Versuchen: ' + url)
+    print('Quelle weiterhin nicht erreichbar – vorhandene Daten bleiben erhalten:', url, flush=True)
+    return None
 
 
 def iso_utc(t):
@@ -229,6 +230,7 @@ def main():
     fetch_traverse()
     rebuild = '--rebuild' in sys.argv
     today = dt.datetime.now(TZ).date()
+    old_meta = load_json('meta.json', {})
     old_gen = [] if rebuild else load_json('gen_daily.json', [])
     old_price = [] if rebuild else load_json('price_daily.json', [])
     if not old_gen:
@@ -253,12 +255,15 @@ def main():
             chunks.append(d)
         print('Erzeugung', a, b, len((d or {}).get('unix_seconds') or []), flush=True)
     if not chunks:
-        sys.exit('Keine Erzeugungsdaten erhalten – Abbruch, bestehende Dateien bleiben unverändert.')
-    rows, pp, order = aggregate_generation(chunks)
-    gen_daily = merge(old_gen, rows)
-    save_json('gen_daily.json', gen_daily)
-    save_json('gen_qh.json', gen_qh_rows(pp, order))
-    gen_until = iso_utc(order[-1])
+        gen_daily = old_gen
+        gen_until = old_meta.get('gen_until')
+        print('Keine Erzeugungsdaten erhalten – bestehende Erzeugungsdateien bleiben unverändert.', flush=True)
+    else:
+        rows, pp, order = aggregate_generation(chunks)
+        gen_daily = merge(old_gen, rows)
+        save_json('gen_daily.json', gen_daily)
+        save_json('gen_qh.json', gen_qh_rows(pp, order))
+        gen_until = iso_utc(order[-1])
 
     # --- Day-Ahead-Preise (Zone AT)
     chunks = []
@@ -267,7 +272,7 @@ def main():
         if d and d.get('unix_seconds'):
             chunks.append(d)
         print('Preise', a, b, len((d or {}).get('unix_seconds') or []), flush=True)
-    price_until = None
+    price_until = old_meta.get('price_until')
     if chunks:
         prow, pts, porder = aggregate_price(chunks)
         # Preise vor Oktober 2018 gelten für die gemeinsame Zone DE-AT-LU
@@ -296,9 +301,12 @@ def main():
         cut = time.time() - 7 * 86400
         save_json('forecast_qh.json', [dict({'ts': iso_utc(t)}, **{c: fc[t].get(c) for c in cols.values()}) for t in sorted(fc) if t > cut])
 
-    save_json('meta.json', {'updated_utc': dt.datetime.now(UTC).strftime('%Y-%m-%dT%H:%M:%SZ'), 'gen_until': gen_until,
-                            'price_until': price_until, 'first_day': gen_daily[0]['date'], 'last_day': gen_daily[-1]['date']})
-    print('Fertig. Tageswerte bis', gen_daily[-1]['date'])
+    if gen_daily:
+        save_json('meta.json', {'updated_utc': dt.datetime.now(UTC).strftime('%Y-%m-%dT%H:%M:%SZ'), 'gen_until': gen_until,
+                                'price_until': price_until, 'first_day': gen_daily[0]['date'], 'last_day': gen_daily[-1]['date']})
+        print('Fertig. Tageswerte bis', gen_daily[-1]['date'])
+    else:
+        print('Keine lokalen Erzeugungsdaten vorhanden – Erzeugungsaktualisierung wurde übersprungen.', flush=True)
 
 
 if __name__ == '__main__':
