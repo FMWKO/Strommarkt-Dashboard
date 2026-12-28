@@ -20,7 +20,7 @@ TZ = ZoneInfo('Europe/Vienna')
 UTC = dt.timezone.utc
 SPACING = 32
 FIRST_DAY = dt.date(2015, 1, 1)
-OVERLAP_DAYS = 6          # so viele Tage vor dem letzten bekannten Tag werden neu geladen
+OVERLAP_DAYS = 14         # genug Überlappung, um nach kurzzeitigen API-Ausfällen fehlende Tage einzuholen
 
 GROUPS = {
     'Hydro Run-of-River': 'lauf', 'Hydro water reservoir': 'speicher', 'Hydro pumped storage': 'speicher',
@@ -243,7 +243,7 @@ def main():
         print('Kompletter Neuaufbau – das dauert ca. 30-40 Minuten.', flush=True)
     else:
         gen_since = dt.date.fromisoformat(old_gen[-1]['date']) - dt.timedelta(days=OVERLAP_DAYS)
-        gen_chunks_def = [(gen_since, today)]   # Enddatum = heute: liefert Daten bis zum letzten verfügbaren Wert
+        gen_chunks_def = [(gen_since, today + dt.timedelta(days=1))]  # API-Ende ausschließend: heute und letzten verfügbaren Wert einschließen
         price_since = dt.date.fromisoformat(old_price[-1]['date']) - dt.timedelta(days=OVERLAP_DAYS) if old_price else gen_since
         price_chunks_def = [(price_since, today + dt.timedelta(days=2))]
 
@@ -264,6 +264,7 @@ def main():
         save_json('gen_daily.json', gen_daily)
         save_json('gen_qh.json', gen_qh_rows(pp, order))
         gen_until = iso_utc(order[-1])
+    generation_updated = bool(chunks)
 
     # --- Day-Ahead-Preise (Zone AT)
     chunks = []
@@ -302,7 +303,9 @@ def main():
         save_json('forecast_qh.json', [dict({'ts': iso_utc(t)}, **{c: fc[t].get(c) for c in cols.values()}) for t in sorted(fc) if t > cut])
 
     if gen_daily:
-        save_json('meta.json', {'updated_utc': dt.datetime.now(UTC).strftime('%Y-%m-%dT%H:%M:%SZ'), 'gen_until': gen_until,
+        data_updated = generation_updated or bool(chunks) or bool(fc)
+        updated_utc = dt.datetime.now(UTC).strftime('%Y-%m-%dT%H:%M:%SZ') if data_updated else old_meta.get('updated_utc')
+        save_json('meta.json', {'updated_utc': updated_utc, 'gen_until': gen_until,
                                 'price_until': price_until, 'first_day': gen_daily[0]['date'], 'last_day': gen_daily[-1]['date']})
         print('Fertig. Tageswerte bis', gen_daily[-1]['date'])
     else:
